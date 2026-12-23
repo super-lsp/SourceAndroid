@@ -31,6 +31,7 @@ public final class ModFolders {
     private ModNotes notes;
     private byte[] notesRevision;
     private boolean managing;
+    private final Set<String> selectedFolders = new LinkedHashSet<>();
     private static final Set<Activity> expanded = Collections.newSetFromMap(new WeakHashMap<>());
     private static final String ALL = "*", LOOSE = "?";
     private static final Object LOCK = new Object();
@@ -96,6 +97,7 @@ public final class ModFolders {
 
     private void add(LinearLayout bar, String title, boolean primary, Runnable action) {
         Button b = primary ? skin.primary(title, action) : skin.secondary(title, action);
+        b.setTextSize(16);
         b.setPadding(dp(host, 2), dp(host, 4), dp(host, 2), dp(host, 4));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1);
         p.setMargins(bar.getChildCount() == 0 ? 0 : dp(host, 6), dp(host, 6), 0, dp(host, 6));
@@ -155,7 +157,7 @@ public final class ModFolders {
             public View getView(int i, View recycled, ViewGroup parent) { return getItem(i).view(); }
         });
         page.addView(list, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
-        summary = skin.text("", 12, Skin.MUTED);
+        summary = skin.text("", 13, Skin.MUTED);
         summary.setMinHeight(dp(a, 34));
         page.addView(summary);
         footer = box(false);
@@ -180,6 +182,7 @@ public final class ModFolders {
 
     private void exitSelection() {
         managing = false;
+        selectedFolders.clear();
         selection.clear();
     }
 
@@ -359,8 +362,10 @@ public final class ModFolders {
     private final class Row {
         final String title, detail, mark;
         final int accent;
+        final boolean checked;
         final Runnable open, hold;
-        Row(String title, String detail, String mark, int accent, Runnable open, Runnable hold) {
+        Row(String title, String detail, String mark, int accent, boolean checked, Runnable open, Runnable hold) {
+            this.checked = checked;
             this.title = title;
             this.detail = detail;
             this.mark = mark;
@@ -369,8 +374,25 @@ public final class ModFolders {
             this.hold = hold;
         }
         View view() {
-            LinearLayout row = skin.row(title, detail, mark.isEmpty() ? null : skin.tag(mark, accent),
-                    () -> { if (!busy) open.run(); });
+            View control = null;
+            if (managing && hold != null) {
+                CheckBox check = new CheckBox(host);
+                check.setChecked(checked);
+                check.setClickable(false);
+                check.setFocusable(false);
+                check.setButtonTintList(android.content.res.ColorStateList.valueOf(checked ? skin.accent : Skin.MUTED));
+                check.setScaleX(1.35f);
+                check.setScaleY(1.35f);
+                check.setMinWidth(dp(host, 40));
+                check.setMinHeight(dp(host, 40));
+                control = check;
+            } else if (!mark.isEmpty()) {
+                TextView status = skin.text(mark, 15, accent);
+                status.setTypeface(Skin.HEAD);
+                status.setPadding(dp(host, 8), 0, 0, 0);
+                control = status;
+            }
+            LinearLayout row = skin.row(title, detail, control, () -> { if (!busy) open.run(); });
             if (hold != null) row.setOnLongClickListener(v -> {
                 if (!busy) hold.run();
                 return true;
@@ -465,8 +487,22 @@ public final class ModFolders {
             count++;
             if (a.enabled) on++;
         }
-        rows.add(new Row(name, hint, on + " / " + count + "  ›",
-                on == 0 ? Skin.MUTED : skin.accent, () -> go(id), () -> folderMenu(id, name)));
+        String countLabel = on + " / " + count + " 已启用";
+        rows.add(new Row(name, managing ? countLabel : hint, on + " / " + count + "  ›",
+                on == 0 ? Skin.MUTED : skin.accent, selectedFolders.contains(id),
+                () -> { if (managing) toggleFolder(id); else go(id); }, () -> toggleFolder(id)));
+    }
+
+    private void toggleFolder(String id) {
+        if (ALL.equals(id) || LOOSE.equals(id)) {
+            go(id);
+            if (scope.isEmpty()) return;
+        } else if (!selectedFolders.add(id)) {
+            selectedFolders.remove(id);
+            if (selectedFolders.isEmpty()) { exitSelection(); render(); return; }
+        }
+        managing = true;
+        render();
     }
 
     private void more() {
@@ -479,23 +515,6 @@ public final class ModFolders {
                 }).setNegativeButton("取消", null).show();
     }
 
-    private List<Addon> branch(String id) {
-        List<Addon> files = new ArrayList<>();
-        for (Addon a : items) if (contains(id, a)) files.add(a);
-        return files;
-    }
-
-    private void folderMenu(String id, String name) {
-        boolean real = !ALL.equals(id) && !LOOSE.equals(id);
-        String[] options = real ? new String[]{"整组启用", "整组禁用", "重命名", "更改上级", "删除分类…"}
-                : new String[]{"全部启用", "全部禁用"};
-        new AlertDialog.Builder(host).setTitle(name).setItems(options, (d, i) -> {
-            if (i < 2) preview(i == 0, branch(id));
-            else if (i == 4) remove(id);
-            else { go(id); if (i == 2) nameDialog(true); else choose(true); }
-        }).setNegativeButton("取消", null).show();
-    }
-
     private void render() {
         rows.clear();
         scope.clear();
@@ -506,15 +525,16 @@ public final class ModFolders {
         if (!managing) {
             if (!virtual()) add(tools, here.isEmpty() ? "新建分类" : "新建子分类", false, () -> nameDialog(false));
             add(tools, "冲突检查", false, () -> checkResources(Collections.emptyList(), null));
-            if (!virtual() && query.isEmpty()) {
-                if (here.isEmpty()) {
-                    folderRow(ALL, "全部模组", "点按看详情，长按多选");
-                    folderRow(LOOSE, "未分类", "新安装的模组");
-                }
-                for (String id : tree.children(here)) {
-                    int n = tree.children(id).size();
-                    folderRow(id, tree.name(id), n > 0 ? n + " 个子分类" : "长按管理分类");
-                }
+        }
+        boolean onlyGroups = !selectedFolders.isEmpty();
+        if (!virtual() && query.isEmpty() && (!managing || onlyGroups)) {
+            if (here.isEmpty() && !managing) {
+                folderRow(ALL, "全部模组", "点按看详情，长按多选");
+                folderRow(LOOSE, "未分类", "新安装的模组");
+            }
+            for (String id : tree.children(here)) {
+                int n = tree.children(id).size();
+                folderRow(id, tree.name(id), n > 0 ? n + " 个子分类" : "长按管理分类");
             }
         }
         for (Addon a : items) {
@@ -523,19 +543,27 @@ public final class ModFolders {
             String path = folder.isEmpty() ? "未分类" : tree.path(folder);
             if (!query.isEmpty() && !(name + "\n" + key + "\n" + path + "\n" + a.author()
                     + "\n" + a.title() + "\n" + note(key)).toLowerCase(Locale.ROOT).contains(query)) continue;
+            if (onlyGroups) {
+                for (String id : selectedFolders) {
+                    if (tree.under(folder, id)) { scope.add(a); break; }
+                }
+                continue;
+            }
+            // Multi-select on files never silently includes collapsed children.
+            if (managing && query.isEmpty() && !virtual() && !folder.equals(here)) continue;
             scope.add(a);
-            if (query.isEmpty() && !virtual() && !managing && (here.isEmpty() || !folder.equals(here))) continue;
+            if (query.isEmpty() && !virtual() && (here.isEmpty() || !folder.equals(here))) continue;
             boolean chosen = selection.contains(key);
-            String state = a.conflict ? "重名" : a.enabled ? "启用" : "禁用";
+            String state = a.conflict ? "重名" : a.enabled ? "已启用" : "已禁用";
             String detail = (a.entryName.equals(name) ? "" : a.entryName + "\n") + path;
             String memo = note(key).replace('\n', ' ');
             if (!memo.isEmpty()) detail += "\n" + (memo.length() > 80 ? memo.substring(0, 80) + "…" : memo);
-            rows.add(new Row(name, detail, managing ? (chosen ? "☑" : "☐") : state,
-                    a.conflict ? Skin.ERROR : (managing ? chosen : a.enabled) ? skin.accent : Skin.MUTED,
+            rows.add(new Row(name, managing ? state + "  ·  " + detail : detail, state,
+                    a.conflict ? Skin.ERROR : a.enabled ? skin.accent : Skin.MUTED, chosen,
                     () -> openMod(a), () -> { managing = true; toggle(key); }));
         }
         if (rows.isEmpty()) rows.add(new Row(query.isEmpty() ? "暂无模组" : "未找到匹配项",
-                "在「全部模组」长按模组，再点「归类」。", "", Skin.MUTED, () -> {}, null));
+                "在「全部模组」长按模组，再点「归类」。", "", Skin.MUTED, false, () -> {}, null));
         ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
         updateActions();
     }
@@ -549,15 +577,28 @@ public final class ModFolders {
             summary.setText(scope.size() + " 项  ·  已启用 " + on + "  ·  长按分类或模组进行管理");
             return;
         }
+        List<String> groups = new ArrayList<>(selectedFolders);
+        boolean onlyGroups = !groups.isEmpty();
         List<Addon> selected = new ArrayList<>();
-        for (Addon a : scope) if (selection.contains(ModBatch.key(a))) selected.add(a);
-        summary.setText("已选 " + selected.size() + " / " + scope.size() + " 项  ·  包含子分类");
+        for (Addon a : scope) if (onlyGroups || selection.contains(ModBatch.key(a))) selected.add(a);
+        summary.setText(onlyGroups ? "已选 " + groups.size() + " 个分类  ·  含下级共 " + selected.size() + " 个模组"
+                : "已选 " + selected.size() + " / " + scope.size() + " 个模组");
         add(tools, "取消", false, () -> { exitSelection(); render(); });
-        add(tools, "全选", false, () -> { for (Addon a : scope) selection.add(ModBatch.key(a)); render(); });
-        if (selected.size() == 1) add(tools, "编辑", false, () -> editNotes(selected.get(0)));
-        add(footer, "归类", false, () -> choose(false));
-        add(footer, "启用", true, () -> preview(true, selected));
-        add(footer, "禁用", false, () -> preview(false, selected));
+        add(tools, "全选", false, () -> {
+            if (onlyGroups) selectedFolders.addAll(tree.children(here));
+            else for (Addon a : scope) selection.add(ModBatch.key(a));
+            render();
+        });
+        if (groups.size() == 1) add(tools, "改名", false, () -> { go(groups.get(0)); nameDialog(true); });
+        if (!onlyGroups && selected.size() == 1) add(tools, "编辑", false, () -> editNotes(selected.get(0)));
+        if (!onlyGroups && selected.isEmpty()) return;
+        add(footer, onlyGroups ? "改上级" : "归类", false, () -> choose(onlyGroups));
+        if (!selected.isEmpty()) {
+            add(footer, "启用", true, () -> preview(true, selected));
+            add(footer, "禁用", false, () -> preview(false, selected));
+        }
+        add(footer, "删除", false, () -> remove(groups, selected));
+        ((Button)footer.getChildAt(footer.getChildCount() - 1)).setTextColor(Skin.ERROR);
     }
 
     private void nameDialog(boolean rename) {
@@ -578,7 +619,10 @@ public final class ModFolders {
         ids.add("");
         labels.add(moving ? "移到顶层" : "移出分类");
         for (String id : tree.all()) {
-            if (moving && tree.under(id, here)) continue;
+            boolean skip = false;
+            if (moving) for (String chosen : selectedFolders)
+                if (tree.under(id, chosen)) { skip = true; break; }
+            if (skip) continue;
             ids.add(id);
             labels.add(tree.path(id));
         }
@@ -586,7 +630,10 @@ public final class ModFolders {
         new AlertDialog.Builder(host).setTitle(title).setNegativeButton("取消", null)
                 .setItems(labels.toArray(new String[0]), (d, i) -> change(next -> {
                     String dest = ids.get(i);
-                    if (moving) { next.move(here, dest); return here; }
+                    if (moving) {
+                        for (String chosen : selectedFolders) next.move(chosen, dest);
+                        return dest;
+                    }
                     for (String key : selection) next.assign(key, dest);
                     return dest.isEmpty() ? LOOSE : dest;
                 })).show();
@@ -596,52 +643,57 @@ public final class ModFolders {
         return android.text.format.Formatter.formatFileSize(host, bytes);
     }
 
-    private void remove(String id) {
-        String path = tree.path(id);
+    private void remove(List<String> groups, List<Addon> files) {
+        boolean onlyGroups = !groups.isEmpty();
+        String path = onlyGroups ? (groups.size() == 1 ? tree.path(groups.get(0)) : groups.size() + " 个分类")
+                : (files.size() == 1 ? files.get(0).entryName : files.size() + " 个模组");
+        List<String> paths = new ArrayList<>();
+        for (String id : groups) paths.add(tree.path(id));
+        String range = onlyGroups ? String.join("\n", paths) : "已选模组";
         LinearLayout panel = box(true);
         int inset = dp(host, 18);
         panel.setPadding(inset, inset, inset, 0);
         LinearLayout actions = box(false);
         AlertDialog dialog = new AlertDialog.Builder(host).setTitle(path).setView(panel)
                 .setNegativeButton("取消", null).create();
-        panel.addView(skin.secondary("只删除分类", () -> {
+        if (onlyGroups) panel.addView(skin.secondary("只删除分类", () -> {
             dialog.dismiss();
-            confirm("只删除分类", "删除「" + path + "」后，直属模组和子分类移到上一级。保留所有文件和启用状态。",
+            confirm("只删除分类", range + "\n直属模组和子分类移到上一级。保留所有文件和启用状态。",
                     "删除分类", () -> change(next -> {
-                        String up = next.parent(id);
-                        next.delete(id);
-                        return up;
+                        for (String id : groups) next.delete(id);
+                        return here;
                     }));
         }), MATCH_PARENT, WRAP_CONTENT);
-        TextView label = skin.text("同时移除所有子分类和模组文件", 13, Skin.MUTED);
+        TextView label = skin.text(onlyGroups ? "同时移除所有子分类和模组文件" : "仅移除所选模组及配套文件，保留分类",
+                14, Skin.MUTED);
         label.setPadding(0, inset, 0, dp(host, 4));
         panel.addView(label);
-        add(actions, "移入回收站", false, () -> { dialog.dismiss(); previewTrash(id, false); });
-        add(actions, "彻底删除", false, () -> { dialog.dismiss(); previewTrash(id, true); });
+        add(actions, "移入回收站", false, () -> { dialog.dismiss(); previewTrash(groups, files, path, range, false); });
+        add(actions, "彻底删除", false, () -> { dialog.dismiss(); previewTrash(groups, files, path, range, true); });
         ((Button)actions.getChildAt(1)).setTextColor(Skin.ERROR);
         panel.addView(actions, MATCH_PARENT, WRAP_CONTENT);
         dialog.show();
     }
 
-    private void previewTrash(String id, boolean permanent) {
-        List<Addon> files = branch(id);
+    private void previewTrash(List<String> groups, List<Addon> files, String path, String range, boolean permanent) {
+        List<String> keys = new ArrayList<>();
         StringBuilder names = new StringBuilder();
         long bytes = 0;
         for (Addon a : files) {
             if (a.conflict) { alert("请先处理同名文件", a.entryName); return; }
+            keys.add(ModBatch.key(a));
             bytes += a.size;
             for (File f : a.members) names.append("\n").append(f.getName());
         }
-        String path = tree.path(id);
         String action = permanent ? "彻底删除" : "移入回收站";
         String warning = permanent ? "确认后无法恢复。请核对下列文件。"
                 : "移入后游戏不再加载这些文件。可从「更多 → 回收站」还原，暂不释放空间。";
-        confirm(action + "「" + tree.name(id) + "」？", path + "\n含全部子分类和 " + files.size()
+        String scopeLabel = groups.isEmpty() ? "仅所选 " : "含全部子分类和 ";
+        confirm(action + "「" + path + "」？", range + "\n" + scopeLabel + files.size()
                 + " 个模组，共 " + sizeOf(bytes) + "。" + warning + "\n" + names,
                 action, () -> mutate("正在" + action + "…", () -> {
-                    byte[] saved = tree.snapshotBranch(id);
                     ModTree next = ModTree.decode(tree.encode());
-                    next.deleteBranch(id);
+                    byte[] saved = ModRecovery.take(next, groups, keys);
                     byte[] data = next.encode();
                     if (!Arrays.equals(read(file), revision)) throw new IOException("分类已更改，请刷新。");
                     ModTrash.Bin bin = ModTrash.put(content, user, files, path, saved);
@@ -681,10 +733,7 @@ public final class ModFolders {
         new AlertDialog.Builder(host).setTitle(bin.path).setMessage(info).setNegativeButton("取消", null)
                 .setPositiveButton("恢复", (d, i) -> mutate("正在恢复分类和模组…", () -> {
                     ModTree next = ModTree.decode(tree.encode());
-                    String restored = next.restoreBranch(bin.metadata);
-                    if (!next.path(restored).equals(bin.path)) throw new IOException("分类路径不匹配");
-                    for (String key : bin.keys)
-                        if (!next.under(next.folder(key), restored)) throw new IOException("回收站记录不一致");
+                    ModRecovery.restore(next, bin.metadata, bin.keys);
                     byte[] data = next.encode();
                     write(file, revision, data);
                     try {
