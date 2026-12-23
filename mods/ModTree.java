@@ -20,6 +20,7 @@ import java.util.zip.CheckedOutputStream;
 final class ModTree {
     private static final int MAX_DEPTH = 16;
     private static final int MAGIC = 0x4d544601; // MTF, format version 1
+    private static final int BRANCH_MAGIC = 0x4d544201; // MTB, single branch with parent path
 
     private static final class Node {
         final String id;
@@ -162,6 +163,55 @@ final class ModTree {
         }
     }
 
+    byte[] snapshotBranch(String id) throws IOException {
+        return encode(editable(id));
+    }
+
+    void deleteBranch(String id) {
+        Node n = editable(id);
+        List<String> descendants = new ArrayList<>();
+        collect(n, descendants);
+        n.parent.children.remove(n.name);
+        nodes.remove(id);
+        for (String child : descendants) nodes.remove(child);
+        assignments.values().removeIf(folder -> !nodes.containsKey(folder));
+    }
+
+    String restoreBranch(byte[] snapshot) throws IOException {
+        DataInputStream in = checkedInput(snapshot, BRANCH_MAGIC);
+        String parentPath = in.readUTF();
+        ModTree saved = readTree(in);
+        if (saved.root.children.size() != 1) throw new IOException("回收站分类结构无效");
+        Node branch = saved.root.children.values().iterator().next();
+        // Validate all conflicts before even creating a missing ancestor.
+        try {
+            Node dest = root;
+            if (!parentPath.isEmpty()) {
+                String[] parts = parentPath.split("/", MAX_DEPTH + 1);
+                require(parts.length + branch.height() <= MAX_DEPTH, "恢复后分类超过 16 层");
+                for (String part : parts) {
+                    require(cleanName(part).equals(part), "原分类路径无效");
+                    if (dest != null) dest = dest.children.get(part);
+                }
+            }
+            if (dest != null) available(dest, branch.name, null);
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException(invalid.getMessage(), invalid);
+        }
+        saved.nodes.remove("");
+        for (String id : saved.nodes.keySet()) {
+            if (nodes.containsKey(id)) throw new IOException("分类已存在，不能重复恢复");
+        }
+        for (String key : saved.assignments.keySet()) {
+            if (assignments.containsKey(key)) throw new IOException("模组已重新归类：" + key);
+        }
+        branch.parent = node(ensure(parentPath));
+        branch.parent.children.put(branch.name, branch);
+        nodes.putAll(saved.nodes);
+        assignments.putAll(saved.assignments);
+        return branch.id;
+    }
+
     List<String> children(String parent) {
         List<String> ids = new ArrayList<>();
         for (Node child : node(parent).children.values()) ids.add(child.id);
@@ -217,19 +267,36 @@ final class ModTree {
 
     // Preorder guarantees parents appear first. No forward references or cycles on read.
     byte[] encode() throws IOException {
+        return encode(root);
+    }
+
+    private byte[] encode(Node start) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         CRC32 crc = new CRC32();
         DataOutputStream out = new DataOutputStream(new CheckedOutputStream(bytes, crc));
-        out.writeInt(MAGIC);
-        out.writeInt(nodes.size() - 1);
-        for (String id : all()) {
+        List<String> ids = new ArrayList<>();
+        Map<String, String> included = assignments;
+        if (start == root) {
+            out.writeInt(MAGIC);
+        } else {
+            out.writeInt(BRANCH_MAGIC);
+            out.writeUTF(path(start.parent.id));
+            ids.add(start.id);
+            included = new LinkedHashMap<>();
+            for (Map.Entry<String, String> e : assignments.entrySet()) {
+                if (under(e.getValue(), start.id)) included.put(e.getKey(), e.getValue());
+            }
+        }
+        collect(start, ids);
+        out.writeInt(ids.size());
+        for (String id : ids) {
             Node n = node(id);
             out.writeUTF(id);
-            out.writeUTF(n.parent.id);
+            out.writeUTF(n == start ? "" : n.parent.id);
             out.writeUTF(n.name);
         }
-        out.writeInt(assignments.size());
-        for (Map.Entry<String, String> e : assignments.entrySet()) {
+        out.writeInt(included.size());
+        for (Map.Entry<String, String> e : included.entrySet()) {
             out.writeUTF(e.getKey());
             out.writeUTF(e.getValue());
         }
@@ -238,13 +305,21 @@ final class ModTree {
     }
 
     static ModTree decode(byte[] data) throws IOException {
+        return readTree(checkedInput(data, MAGIC));
+    }
+
+    private static DataInputStream checkedInput(byte[] data, int magic) throws IOException {
         if (data == null || data.length < 16) throw new IOException("分类数据不完整");
         CRC32 crc = new CRC32();
         crc.update(data, 0, data.length - 4);
         int stored = new DataInputStream(new ByteArrayInputStream(data, data.length - 4, 4)).readInt();
         if ((int) crc.getValue() != stored) throw new IOException("分类数据校验失败");
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(data, 0, data.length - 4));
-        if (in.readInt() != MAGIC) throw new IOException("不支持的分类数据版本");
+        if (in.readInt() != magic) throw new IOException("不支持的分类数据版本");
+        return in;
+    }
+
+    private static ModTree readTree(DataInputStream in) throws IOException {
         ModTree t = new ModTree();
         try {
             int count = in.readInt();

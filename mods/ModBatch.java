@@ -29,7 +29,7 @@ final class ModBatch {
 
     // The APK scanner can collapse two case variants into one row. Check the physical
     // names too, including sidecars, split VPKs and files the scanner doesn't display.
-    private static final class Inventory {
+    static final class Inventory {
         final List<Addon> scan;
         final Map<String, Addon> entries = new HashMap<>();
         final Set<String> collisions = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -62,8 +62,11 @@ final class ModBatch {
         // when the original scanner reconstructs the group after the move.
         void checkDestination(Addon a, File destination) throws IOException {
             if (destination.equals(a.file.getParentFile())) return;
+            checkDestination(key(a), destination);
+        }
+
+        void checkDestination(String name, File destination) throws IOException {
             Set<String> other = filenames.get(destination);
-            String name = key(a);
             if (name.matches("[0-9]{1,20}\\.vpk")) {
                 String stem = "." + name.substring(0, name.length() - 4);
                 for (String suffix : Arrays.asList(".workshop.json", ".addoninfo.txt", ".jpg"))
@@ -99,7 +102,7 @@ final class ModBatch {
         }
     }
 
-    private static byte[] snapshot(File file) throws IOException {
+    static byte[] snapshot(File file) throws IOException {
         if (file == null || Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return null;
         // readAddonList ignores links and files larger than 4 MiB.
         if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) || file.length() > 4194304)
