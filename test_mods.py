@@ -94,6 +94,16 @@ class FolderTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assertTrue(item in code)
 
+    def test_status_is_visible_while_selecting(self):
+        code = (MODS / "ModFolders.java").read_text("utf8")
+        row = code.split("View view() {", 1)[1].split("return row;", 1)[0]
+        for item in ("● 已启用", "○ 已禁用", "Skin.OK", "Skin.MUTED", "◐ "):
+            self.assertTrue(item in code, item)
+        self.assertLess(row.index("addView(status"), row.index("addView(check"))
+        self.assertIn("control = indicators", row)
+        self.assertFalse("managing ? state +" in code)
+        self.assertTrue("a.enabled ? Skin.OK : Skin.MUTED" in code)
+
     def test_java(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = [MODS / (n + ".java") for n in ("ModTree", "ModBatch", "ModTransfer", "ModConflicts", "ModNotes", "ModTrash", "ModRecovery")]
