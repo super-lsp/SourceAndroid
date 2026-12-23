@@ -464,7 +464,7 @@
     "Restore a backup": "恢复备份",
     "Help & credits": "帮助与致谢",
     "Open the Left 4 Dead 2 Android Discord community": "打开《求生之路 2》安卓端 Discord 社区",
-    "Source engine flatscreen android \\u00b7 v0.1.9": "Source 安卓版 · v0.1.9 · 选线测试版",
+    "Source engine flatscreen android \\u00b7 v0.1.9": "Source 安卓版 · v0.1.9 · 陀螺仪测试版",
     "Could not clear the previous Vulkan failure. The game will use OpenGL ES.": "无法清除上次 Vulkan 启动失败的记录。游戏将使用 OpenGL ES。",
     "Preparing logs\\u2026": "正在准备日志…",
     "Enable Touch Controls": "启用触控",
@@ -1374,7 +1374,7 @@
     }
   },
   "resources": {
-    "app_name": "求生之路 2 · 选线测试",
+    "app_name": "求生之路 2 · 陀螺仪",
     "updates_automatic": "自动检查更新",
     "updates_available": "《求生之路 2》%1$s 已发布",
     "updates_cancel_install": "取消安装",

@@ -1,6 +1,18 @@
-# 求生之路 2 安卓启动器 · 简体中文选线测试版
+# 求生之路 2 安卓启动器 · 陀螺仪测试版
 
-## 下载启动器
+这个社区测试版包含简体中文启动器、Steam 下载自动选线和手机陀螺仪瞄准，适用于 SourceAndroid 0.1.9。
+
+**[下载 ARM64 安装包（多数手机）](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-gyro.1/Left4Dead2Android-0.1.9-zh-CN-route-gyro-arm64-v8a.apk)**　·　[下载 ARMv7 安装包（32 位）](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-gyro.1/Left4Dead2Android-0.1.9-zh-CN-route-gyro-armeabi-v7a.apk)
+
+[发布页与校验文件](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN-gyro.1)　·　[陀螺仪源码与英文接入说明](gyro/)　·　[完整测试分支](https://github.com/super-lsp/SourceAndroid/tree/test/gyro)　·　[相对选线版的源码补丁](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-gyro.1/SourceAndroid-0.1.9-gyro.patch)
+
+在启动器首页下滑到 **设置与工具 → 陀螺仪瞄准**，选「全局」或「按住开镜键」，静置校准并保存后进游戏。默认关闭。「按住开镜键」根据触控按键判断，松手即停。桌面名称为「求生之路 2 · 陀螺仪」。
+
+全局模式已在 OnePlus 手机（Android 16、ARM64）实战确认视角跟随与方向。按住开镜键模式与 ARMv7 真机待测。详细步骤见 [SA-003](docs/modules/SA-003-陀螺仪瞄准.md)。
+
+同架构、同签名的社区汉化版或选线版可覆盖升级，安装前请备份并暂停下载。原作者签名与社区签名不同。APK 不含游戏数据，请使用自己的游戏文件。
+
+## 之前发布的版本（均不含陀螺仪）
 
 普通安装请选纯汉化版。想试用 Steam 自动选线时，请选测试版。每台设备只需安装一个对应架构的 APK。
 
@@ -35,7 +47,7 @@
 
 ## 在 Windows 上打包
 
-准备 Python 3.10 或更新版本、JDK 21 和 Android SDK Build Tools 35.0.0。在仓库外新建输入目录，把 [两个上游 APK](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 和 [Apktool 3.0.3](https://github.com/iBotPeaches/Apktool/releases/tag/v3.0.3) 放进去。
+准备 Python 3.10 或更新版本、JDK 21、Android SDK Build Tools 35.0.0 和同一 SDK 下的 Android 34 平台。在仓库外新建输入目录，把 [两个上游 APK](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 和 [Apktool 3.0.3](https://github.com/iBotPeaches/Apktool/releases/tag/v3.0.3) 放进去。
 
 | 输入文件 | SHA-256 |
 | --- | --- |
@@ -53,15 +65,15 @@ if (-not (Test-Path -LiteralPath $ks)) {
     keytool -genkeypair -keystore $ks -storetype PKCS12 -alias sourceandroid-zh -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=SourceAndroid zh-CN community build"
     if ($LASTEXITCODE -ne 0) { throw "创建密钥失败" }
 }
-python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\route-test-dist"
+python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\gyro-dist"
 ```
 
-输出文件为 `Left4Dead2Android-0.1.9-zh-CN-route-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-zh-CN-route-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
+输出文件为 `Left4Dead2Android-0.1.9-zh-CN-route-gyro-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-zh-CN-route-gyro-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
 
 ## 如何核验
 
-- `python -B -m unittest -v test_build test_route` 检查替换范围、受保护的字面量、条件判断、格式占位符、资源表和归档完整性。
-- 双架构脚本核对输入哈希、APK 签名、16 KiB ZIP 对齐及文件内容。主 DEX 增加下载回调，`classes7.dex` 包含选线与统计逻辑。清单、游戏引擎、原有的第二至第六个 DEX、图标和其他运行资源沿用原包。
+- `python -B -m unittest -v test_build test_route test_gyro` 检查替换范围、受保护的字面量、条件判断、格式占位符、资源表和归档完整性。
+- 双架构脚本核对输入哈希、APK 签名、16 KiB ZIP 对齐及文件内容。主 DEX 增加下载回调和陀螺仪入口，`classes7.dex` 包含选线与统计逻辑，`classes8.dex` 包含陀螺仪设置和输入逻辑。清单、游戏引擎、原有的第二至第六个 DEX、图标和其他运行资源沿用原包。
 - `python -B verify_zh.py 原版.apk 汉化版.apk` 可单独回读译文、架构和其余文件。静态校验不涵盖 Steam 登录、游戏运行或联机。
 
 在仓库根目录运行下列 PowerShell 命令测试选线。最后一项使用回环地址的 HTTP 服务，测试不使用 Steam 账户。

@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 import route_patch
+import gyro_patch
 
 # SHA-256 published with GitHub release assets, verified before using either file.
 APK_HASHES = {
@@ -155,21 +156,21 @@ def repack(original, target, changes):
                 continue
             payload = changes[name] if name in changes else src.read(info)
             dst.writestr(info, payload)
-        if "classes7.dex" in changes:
-            if "classes7.dex" in src.namelist():
-                raise ValueError("Route DEX conflicts with upstream")
-            dst.writestr(ZipInfo("classes7.dex"), changes["classes7.dex"])
+        for name in ("classes7.dex", "classes8.dex"):
+            if name in changes:
+                if name in src.namelist():
+                    raise ValueError(f"{name} conflicts with upstream")
+                dst.writestr(ZipInfo(name), changes[name])
 
 
 def verify_archive(original, signed, changes):
     with ZipFile(original) as src, ZipFile(signed) as dst:
         expected = {n for n in src.namelist() if not SIGNATURE.fullmatch(n)}
-        if "classes7.dex" in changes:
-            expected.add("classes7.dex")
+        expected.update({"classes7.dex", "classes8.dex"}.intersection(changes))
         if set(dst.namelist()) != expected or len(dst.namelist()) != len(expected):
             raise ValueError("APK file list changed")
         for name in expected:
-            compression = ZIP_STORED if name == "classes7.dex" else src.getinfo(name).compress_type
+            compression = ZIP_STORED if name in ("classes7.dex", "classes8.dex") else src.getinfo(name).compress_type
             if (compression != dst.getinfo(name).compress_type or
                     dst.read(name) != (changes[name] if name in changes else src.read(name))):
                 raise ValueError(f"APK entry mismatch: {name}")
@@ -188,6 +189,7 @@ def localize(apk, apktool, tmp, data, build_tools):
     subprocess.run([*tool, "d", mini, "-o", decoded, *frames], check=True)
     counts = patch_smali(decoded, data["dex"], data.get("overrides", {}))
     route_dex = route_patch.install(decoded, tmp, build_tools)
+    gyro_dex = gyro_patch.install(decoded, tmp, build_tools)
     mapping = resource_mapping(decoded / "res/values/strings.xml", data["resources"])
     patched_table = patch_pool(table, mapping)
     print(f"Matched {len(counts)} literals at {sum(counts.values())} sites, {len(mapping)} resources",
@@ -195,7 +197,8 @@ def localize(apk, apktool, tmp, data, build_tools):
     subprocess.run([*tool, "b", decoded, "-o", rebuilt, *frames], check=True)
     with ZipFile(rebuilt) as built:
         dex = built.read("classes.dex")
-    return {"classes.dex": dex, "classes7.dex": route_dex, "resources.arsc": patched_table}
+    return {"classes.dex": dex, "classes7.dex": route_dex,
+            "classes8.dex": gyro_dex, "resources.arsc": patched_table}
 
 
 def main():
