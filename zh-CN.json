@@ -464,7 +464,7 @@
     "Restore a backup": "恢复备份",
     "Help & credits": "帮助与致谢",
     "Open the Left 4 Dead 2 Android Discord community": "打开《求生之路 2》安卓端 Discord 社区",
-    "Source engine flatscreen android \\u00b7 v0.1.9": "Source 引擎安卓平面版 · v0.1.9 · 简体中文补丁",
+    "Source engine flatscreen android \\u00b7 v0.1.9": "Source 安卓版 · v0.1.9 · 陀螺仪测试版",
     "Could not clear the previous Vulkan failure. The game will use OpenGL ES.": "无法清除上次 Vulkan 启动失败的记录。游戏将使用 OpenGL ES。",
     "Preparing logs\\u2026": "正在准备日志…",
     "Enable Touch Controls": "启用触控",
@@ -686,7 +686,7 @@
     "Remove ": "移除 ",
     "Retry failed": "重试失败项",
     "Workshop download": "创意工坊下载",
-    "Download Steam Workshop mods and collections, or install your owned Source games directly from Steam.": "下载 Steam 创意工坊的模组与合集，或直接从 Steam 安装你拥有的 Source 引擎游戏。",
+    "Download Steam Workshop mods and collections, or install your owned Source games directly from Steam.": "选线测试版 · 下载游戏和创意工坊内容时，自动比较 Steam 节点速度。",
     "Storage access needed": "需要存储权限",
     "Game and Workshop downloads to shared storage need all-files access.": "将游戏和创意工坊内容下载到共享存储空间需要“所有文件访问权限”。",
     "Discard": "丢弃",
@@ -1374,7 +1374,7 @@
     }
   },
   "resources": {
-    "app_name": "求生之路 2",
+    "app_name": "求生之路 2 · 陀螺仪",
     "updates_automatic": "自动检查更新",
     "updates_available": "《求生之路 2》%1$s 已发布",
     "updates_cancel_install": "取消安装",

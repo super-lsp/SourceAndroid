@@ -27,13 +27,13 @@ def main():
     for path in (a.ks, a.out):
         if path.resolve().is_relative_to(ROOT):
             p.error("Keep the signing key and APKs outside this checkout")
-    outputs = {abi: a.out / f"{BASE}-zh-CN-{abi}.apk" for abi in SOURCES}
+    outputs = {abi: a.out / f"{BASE}-zh-CN-route-gyro-{abi}.apk" for abi in SOURCES}
     for abi, name in SOURCES.items():
         if build.APK_HASHES.get(build.sha256(a.inputs / name)) != abi:
             p.error(f"Unexpected upstream APK: {name}")
         if outputs[abi].exists():
             p.error(f"Output already exists: {outputs[abi]}")
-    subprocess.run([sys.executable, "-B", "-m", "unittest", "-v", "test_build"], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, "-B", "-m", "unittest", "-v", "test_build", "test_route", "test_gyro"], cwd=ROOT, check=True)
     password = os.environ.pop("SA_KS_PASS", "") or getpass.getpass("Local keystore password: ")
     if not password:
         p.error("A signing password is required")

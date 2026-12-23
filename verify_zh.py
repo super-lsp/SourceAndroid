@@ -19,6 +19,33 @@ def dex_strings(dex):
     return values
 
 
+def dex_classes(dex):
+    """Read only class definitions. References to SDL and launcher classes are expected."""
+    def word(offset):
+        return struct.unpack_from("<I", dex, offset)[0]
+
+    result = set()
+    strings, types, definitions = word(60), word(68), word(100)
+    for i in range(word(96)):
+        type_index = word(definitions + 32 * i)
+        string_index = word(types + 4 * type_index)
+        pos = word(strings + 4 * string_index)
+        while dex[pos] & 128:
+            pos += 1
+        result.add(dex[pos + 1:dex.index(b"\0", pos + 1)].decode("ascii"))
+    return result
+
+
+def check_gyro_classes(classes):
+    required = {f"Lcom/sourceandroid/Gyro{name};" for name in ("Config", "Motion", "Game", "Settings")}
+    required.add("Lorg/libsdl/app/GyroMouse;")
+    if not required.issubset(classes):
+        raise ValueError("Missing gyro class definitions")
+    for cls in classes:
+        if cls not in required and cls.split("$", 1)[0] + ";" not in required:
+            raise ValueError("Unexpected test or stub in gyro DEX: " + cls)
+
+
 def verify(original, localized):
     abi = build.APK_HASHES.get(build.sha256(original))
     if not abi:
@@ -26,9 +53,30 @@ def verify(original, localized):
     with ZipFile(localized) as z:
         dex = z.read("classes.dex")
         table = z.read("resources.arsc")
+        route = z.read("classes7.dex")
+        gyro = z.read("classes8.dex")
         if f"lib/{abi}/libengine.so" not in z.namelist():
             raise ValueError("Wrong ABI")
     pool = dex_strings(dex)
+    helpers = dex_strings(route)
+    gyro_pool = dex_strings(gyro)
+    for cls in ("GyroGame", "GyroSettings"):
+        ref = f"Lcom/sourceandroid/{cls};".encode()
+        if ref not in pool or ref not in gyro_pool:
+            raise ValueError("Missing gyro entry point " + cls)
+    for s in ("陀螺仪瞄准", "按住开镜键", "静置校准", "onNativeMouse", "inRelativeMode",
+              "Lorg/libsdl/app/GyroMouse;", "Lcom/sourceandroid/GyroMotion;"):
+        if s.encode() not in gyro_pool:
+            raise ValueError("Missing gyro literal " + s)
+    check_gyro_classes(dex_classes(gyro))
+    if int.from_bytes(dex[88:92], "little") > 65536:
+        raise ValueError("Primary DEX method overflow")
+    for cls in ("RoutePolicy", "RouteStats", "RouteBridge"):
+        name = f"Lcom/sourceandroid/route/{cls};".encode()
+        if name not in helpers or (cls == "RouteBridge" and name not in pool):
+            raise ValueError(f"Missing routing helper or entry point: {cls}")
+    if any(name.startswith(b"Lcom/sourceandroid/route/") and b"Test" in name for name in helpers):
+        raise ValueError("Test classes leaked into the APK")
     for value in ["设置与工具", "显示与控制", "玩家名称", "局域网合作", "从 Steam 下载",
                   "模组管理", "按键布局", "换弹", "重新加载", "schinese", "left4dead2",
                   "Left 4 Dead 2", "c1m1_hotel", "c14m2_lighthouse", "waiting", "-language"]:
@@ -45,7 +93,8 @@ def verify(original, localized):
     for value in data["resources"].values():
         if build.pool_entry(value) not in table:
             raise ValueError(f"Translation missing in resources: {value!r}")
-    build.verify_archive(original, localized, {"classes.dex": dex, "resources.arsc": table})
+    build.verify_archive(original, localized, {"classes.dex": dex, "classes7.dex": route,
+                                               "classes8.dex": gyro, "resources.arsc": table})
     print(f"{abi}: {len(data['dex'])} DEX translations and "
           f"{len(data['resources'])} resources found. Other entries match.")
 
