@@ -1,20 +1,5 @@
 # 求生之路 2 安卓启动器 · 简体中文补丁
 
-## 下载启动器
-
-普通安装请选纯汉化版。想试用 Steam 自动选线时，请选测试版。每台设备只需安装一个对应架构的 APK。
-
-| 版本 | ARM64（64 位） | ARMv7（32 位） |
-| --- | --- | --- |
-| [纯汉化版](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN/Left4Dead2Android-0.1.9-zh-CN-arm64-v8a.apk) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN/Left4Dead2Android-0.1.9-zh-CN-armeabi-v7a.apk) |
-| [自动选线测试版](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN-route.1) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-route.1/Left4Dead2Android-0.1.9-zh-CN-route-arm64-v8a.apk) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-route.1/Left4Dead2Android-0.1.9-zh-CN-route-armeabi-v7a.apk) |
-
-两版使用相同的社区签名，切换前请暂停下载、备份存档与设置并保持架构一致。每个版本的发布页都提供 `SHA256SUMS.txt`。自动选线已通过模拟测试，手机直连 Steam 的效果待实测。
-
-[纯汉化补丁源码](https://github.com/super-lsp/SourceAndroid/tree/zh-CN) · [选线补丁源码](https://github.com/super-lsp/SourceAndroid/tree/test/cdn-route) · [Java 选线逻辑](https://github.com/super-lsp/SourceAndroid/tree/test/cdn-route/route)
-
-上游发行仓库没有提供完整安卓工程。这里公开的是应用于 0.1.9 发行包的补丁源码、译文、构建脚本和测试。
-
 适配 [tinsarfal/SourceAndroid 0.1.9](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 的 ARM64 和 ARMv7 版本。本分支提供社区译文、打包脚本和校验工具。游戏数据需自行提供，或在启动器中通过 Steam 下载已拥有的游戏。
 
 **安装前请备份存档和设置。** 汉化包沿用原包名，使用独立签名，不能直接覆盖原版。启动器的检查更新功能仍指向上游，原版 APK 也不能直接覆盖汉化版。请妥善保管本地签名密钥和密码，以后升级需要复用同一密钥。
