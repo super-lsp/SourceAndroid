@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 
 from route_patch import edit
+from mod_patch import patch_manager
 
 ROOT = Path(__file__).resolve().parent / "gyro"
 GAME = "Lcom/sourceandroid/GyroGame;"
@@ -59,11 +60,13 @@ def compile_gyro(tmp, build_tools):
     classes, dex = tmp / "gyro-classes", tmp / "gyro-dex"
     classes.mkdir()
     dex.mkdir()
+    mods = ROOT.parent / "mods"
     # Only signatures, never ship substitutes for the app's classes.
     subprocess.run(["javac", "-encoding", "UTF-8", "--release", "8", "-Xlint:all,-options,-deprecation",
                     "-Werror", "-cp", jar, "-d", classes, *sorted((ROOT/"stubs").glob("*.java")),
-                    *sources()], check=True)
-    compiled = sorted(classes.rglob("Gyro*.class"))
+                    *sources(), *sorted((mods / "stubs").glob("*.java")),
+                    *sorted(mods.glob("Mod*.java"))], check=True)
+    compiled = sorted(classes.rglob("Gyro*.class")) + sorted(classes.rglob("Mod*.class"))
     subprocess.run(["java", "-cp", build_tools / "lib/d8.jar", "com.android.tools.r8.D8",
                     "--min-api", "26", "--lib", jar, "--classpath", classes,
                     "--output", dex, *compiled], check=True)
@@ -72,7 +75,8 @@ def compile_gyro(tmp, build_tools):
 
 def install(decoded, tmp, build_tools):
     package = decoded / "smali/com/sourceandroid"
-    for name, patch in (("GameActivity", patch_game), ("LauncherActivity", patch_launcher)):
+    for name, patch in (("GameActivity", patch_game), ("LauncherActivity", patch_launcher),
+                        ("ModManagerActivity", patch_manager)):
         path = package / (name + ".smali")
         path.write_text(patch(path.read_text("utf-8")), encoding="utf-8", newline="\n")
     return compile_gyro(tmp, build_tools)

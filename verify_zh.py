@@ -46,6 +46,13 @@ def check_gyro_classes(classes):
             raise ValueError("Unexpected test or stub in gyro DEX: " + cls)
 
 
+def check_feature_classes(classes):
+    mods = {f"Lcom/sourceandroid/Mod{name};" for name in ("Tree", "Batch", "Folders", "Transfer")}
+    if not mods.issubset(classes):
+        raise ValueError("Missing mod manager class definitions")
+    check_gyro_classes({cls for cls in classes if cls not in mods and cls.split("$", 1)[0] + ";" not in mods})
+
+
 def verify(original, localized):
     abi = build.APK_HASHES.get(build.sha256(original))
     if not abi:
@@ -68,7 +75,9 @@ def verify(original, localized):
               "Lorg/libsdl/app/GyroMouse;", "Lcom/sourceandroid/GyroMotion;"):
         if s.encode() not in gyro_pool:
             raise ValueError("Missing gyro literal " + s)
-    check_gyro_classes(dex_classes(gyro))
+    check_feature_classes(dex_classes(gyro))
+    if b"Lcom/sourceandroid/ModFolders;" not in pool or "模组分类".encode() not in gyro_pool:
+        raise ValueError("Missing mod manager entry point")
     if int.from_bytes(dex[88:92], "little") > 65536:
         raise ValueError("Primary DEX method overflow")
     for cls in ("RoutePolicy", "RouteStats", "RouteBridge"):
