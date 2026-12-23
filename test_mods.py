@@ -104,6 +104,17 @@ class FolderTests(unittest.TestCase):
         self.assertFalse("managing ? state +" in code)
         self.assertTrue("a.enabled ? Skin.OK : Skin.MUTED" in code)
 
+    def test_partial_status_uses_bright_yellow_and_selection_is_neutral(self):
+        code = (MODS / "ModFolders.java").read_text("utf8")
+        self.assertTrue("on == count ? Skin.OK : PARTIAL_YELLOW" in code)
+        self.assertTrue("checked ? Skin.TEXT : Skin.MUTED" in code)
+        rgb = int(code.split("PARTIAL_YELLOW = 0x", 1)[1].split(";", 1)[0], 16)
+        red, green, blue = (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255
+        self.assertEqual(rgb >> 24, 255)
+        self.assertGreaterEqual(red, 250)
+        self.assertTrue(210 <= green <= red)
+        self.assertLessEqual(blue, 40)
+
     def test_java(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = [MODS / (n + ".java") for n in ("ModTree", "ModBatch", "ModTransfer", "ModConflicts", "ModNotes", "ModTrash", "ModRecovery")]
