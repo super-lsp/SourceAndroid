@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.zip.CRC32;
 
@@ -83,6 +84,93 @@ public final class ModTreeTest {
         String child = t.create(shared, "外观");
         t.delete(shared);
         check(t.ensure("外观").equals(child), "Child can take the deleted folder's name");
+    }
+
+    private static void rejectRestore(ModTree tree, byte[] snapshot) throws IOException {
+        byte[] before = tree.encode();
+        try {
+            tree.restoreBranch(snapshot);
+            throw new AssertionError("Restored invalid or conflicting branch");
+        } catch (IOException expected) {
+            check(Arrays.equals(before, tree.encode()), "Rejected restore changed the tree");
+        }
+    }
+
+    private static void recycleBranch() throws IOException {
+        ModTree t = new ModTree();
+        String group = t.ensure("Weapons/近战");
+        String branch = t.create(group, "Knife");
+        String skin = t.create(branch, "外观");
+        String empty = t.create(branch, "空分类");
+        String other = t.create(group, "Other");
+        t.assign("knife.vpk", branch);
+        t.assign("uninstalled.vpk", skin);
+        t.assign("other.vpk", other);
+        t.assign("parent.vpk", group);
+        byte[] before = t.encode();
+        byte[] snapshot = t.snapshotBranch(branch);
+        check(Arrays.equals(before, t.encode()), "Snapshot is read-only");
+        corrupt(snapshot); // A recycle bin item is never a complete folder index.
+        reject(t, () -> t.deleteBranch(""));
+        reject(t, () -> t.deleteBranch("missing"));
+        try {
+            t.snapshotBranch("");
+            throw new AssertionError("Snapshotted root");
+        } catch (IllegalArgumentException expected) {
+            checks++;
+        }
+        t.deleteBranch(branch);
+        check(t.children(group).equals(Collections.singletonList(other)) && t.all().size() == 3,
+                "Remove subtree, keep ancestors and siblings");
+        reject(t, () -> t.path(skin));
+        reject(t, () -> t.path(empty));
+        check(t.folder("knife.vpk").isEmpty() && t.folder("uninstalled.vpk").isEmpty(),
+                "Remove every assignment in a branch");
+        check(t.folder("other.vpk").equals(other) && t.folder("parent.vpk").equals(group),
+                "Other assignments unchanged");
+        String replacement = t.create(group, "kNIFE");
+        rejectRestore(t, snapshot);
+        t.deleteBranch(replacement);
+        t.assign("uninstalled.vpk", other);
+        rejectRestore(t, snapshot);
+        t.assign("uninstalled.vpk", "");
+        String restored = t.restoreBranch(snapshot);
+        check(restored.equals(branch) && t.path(restored).equals("Weapons/近战/Knife")
+                && t.parent(empty).equals(restored), "Recover original IDs, position and empty children");
+        check(t.folder("knife.vpk").equals(restored) && t.folder("uninstalled.vpk").equals(skin),
+                "Recover installed and absent files");
+        t.move(restored, "");
+        rejectRestore(t, snapshot); // Canonical position free, UUID still in use.
+
+        ModTree fresh = new ModTree();
+        String spare = fresh.create("", "Spare");
+        fresh.assign("knife.vpk", spare);
+        rejectRestore(fresh, snapshot); // Must not create missing parents on failure.
+        fresh.assign("knife.vpk", "");
+        String result = fresh.restoreBranch(snapshot);
+        check(fresh.path(result).equals("Weapons/近战/Knife") && fresh.all().size() == 6,
+                "Recreate both missing parents without unrelated branches");
+        check(fresh.folder("other.vpk").isEmpty() && fresh.folder("parent.vpk").isEmpty(),
+                "Snapshot contains no other assignments");
+        ModTree saved = ModTree.decode(fresh.encode());
+        check(saved.folder("uninstalled.vpk").equals(skin) && saved.parent(skin).equals(result),
+                "Restored tree persists in original format");
+        byte[] top = saved.snapshotBranch(spare);
+        saved.deleteBranch(spare);
+        check(saved.restoreBranch(top).equals(spare) && saved.parent(spare).isEmpty(),
+                "Restore empty top-level folder");
+
+        ModTree target = new ModTree();
+        rejectRestore(target, null);
+        rejectRestore(target, before);
+        rejectRestore(target, Arrays.copyOf(snapshot, snapshot.length - 1));
+        rejectRestore(target, Arrays.copyOf(snapshot, snapshot.length + 1));
+        rejectRestore(target, edit(snapshot, "Weapons", "../Bad/"));
+        for (int i = 0; i < snapshot.length; i++) {
+            byte[] bad = snapshot.clone();
+            bad[i] ^= 1;
+            rejectRestore(target, bad);
+        }
     }
 
     private static void invalidEdits() throws IOException {
@@ -174,6 +262,17 @@ public final class ModTreeTest {
     }
 
     private static void persistence() throws IOException {
+        // Fixed MTF1 index with one "Guns" folder and gun.vpk assignment.
+        byte[] original = Base64.getDecoder().decode(
+                "TVRGAQAAAAEAJDAxMjM0NTY3LTEyMzQtNDMyMS1hYWFhLTEyMzQ1Njc4OWFiYwAAAARHdW5zAAAAAQAH"
+                + "Z3VuLnZwawAkMDEyMzQ1NjctMTIzNC00MzIxLWFhYWEtMTIzNDU2Nzg5YWJjbm/yVg==");
+        ModTree legacy = ModTree.decode(original);
+        String guns = legacy.folder("gun.vpk");
+        check(legacy.name(guns).equals("Guns"), "Read pre-recycle index");
+        byte[] branch = legacy.snapshotBranch(guns);
+        legacy.deleteBranch(guns);
+        legacy.restoreBranch(branch);
+        check(Arrays.equals(original, legacy.encode()), "Byte-for-byte original MTF1 format");
         ModTree t = new ModTree();
         check(ModTree.decode(t.encode()).all().isEmpty(), "Empty archive");
         String a = t.ensure("武器/刀🔪");
@@ -203,6 +302,7 @@ public final class ModTreeTest {
     public static void main(String[] args) throws IOException {
         hierarchy();
         deleteFolder();
+        recycleBranch();
         invalidEdits();
         persistence();
         invalidReferences();
