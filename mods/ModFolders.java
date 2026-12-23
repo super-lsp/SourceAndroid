@@ -375,6 +375,16 @@ public final class ModFolders {
         }
         View view() {
             View control = null;
+            // Selection is independent from the mod's installed state.
+            LinearLayout indicators = box(false);
+            if (!mark.isEmpty()) {
+                TextView status = skin.text(mark, 15, accent);
+                status.setTypeface(Skin.HEAD);
+                status.setSingleLine(true);
+                status.setPadding(dp(host, 6), 0, managing ? dp(host, 12) : 0, 0);
+                indicators.addView(status, WRAP_CONTENT, WRAP_CONTENT);
+                control = indicators;
+            }
             if (managing && hold != null) {
                 CheckBox check = new CheckBox(host);
                 check.setChecked(checked);
@@ -385,12 +395,8 @@ public final class ModFolders {
                 check.setScaleY(1.35f);
                 check.setMinWidth(dp(host, 40));
                 check.setMinHeight(dp(host, 40));
-                control = check;
-            } else if (!mark.isEmpty()) {
-                TextView status = skin.text(mark, 15, accent);
-                status.setTypeface(Skin.HEAD);
-                status.setPadding(dp(host, 8), 0, 0, 0);
-                control = status;
+                indicators.addView(check, WRAP_CONTENT, WRAP_CONTENT);
+                control = indicators;
             }
             LinearLayout row = skin.row(title, detail, control, () -> { if (!busy) open.run(); });
             if (hold != null) row.setOnLongClickListener(v -> {
@@ -487,9 +493,11 @@ public final class ModFolders {
             count++;
             if (a.enabled) on++;
         }
-        String countLabel = on + " / " + count + " 已启用";
-        rows.add(new Row(name, managing ? countLabel : hint, on + " / " + count + "  ›",
-                on == 0 ? Skin.MUTED : skin.accent, selectedFolders.contains(id),
+        String symbol = count == 0 ? "" : on == 0 ? "○ " : on == count ? "● " : "◐ ";
+        int color = on == 0 ? Skin.MUTED : on == count ? Skin.OK : skin.accent;
+        String countLabel = count == 0 ? "空分类" : symbol + on + " / " + count;
+        String detail = count == 0 ? "暂无模组" : on == 0 ? "全部禁用" : on == count ? "全部启用" : "部分启用";
+        rows.add(new Row(name, managing ? detail : hint, countLabel, color, selectedFolders.contains(id),
                 () -> { if (managing) toggleFolder(id); else go(id); }, () -> toggleFolder(id)));
     }
 
@@ -554,12 +562,12 @@ public final class ModFolders {
             scope.add(a);
             if (query.isEmpty() && !virtual() && (here.isEmpty() || !folder.equals(here))) continue;
             boolean chosen = selection.contains(key);
-            String state = a.conflict ? "重名" : a.enabled ? "已启用" : "已禁用";
+            String state = a.conflict ? "重名" : a.enabled ? "● 已启用" : "○ 已禁用";
             String detail = (a.entryName.equals(name) ? "" : a.entryName + "\n") + path;
             String memo = note(key).replace('\n', ' ');
             if (!memo.isEmpty()) detail += "\n" + (memo.length() > 80 ? memo.substring(0, 80) + "…" : memo);
-            rows.add(new Row(name, managing ? state + "  ·  " + detail : detail, state,
-                    a.conflict ? Skin.ERROR : a.enabled ? skin.accent : Skin.MUTED, chosen,
+            rows.add(new Row(name, detail, state,
+                    a.conflict ? Skin.ERROR : a.enabled ? Skin.OK : Skin.MUTED, chosen,
                     () -> openMod(a), () -> { managing = true; toggle(key); }));
         }
         if (rows.isEmpty()) rows.add(new Row(query.isEmpty() ? "暂无模组" : "未找到匹配项",
