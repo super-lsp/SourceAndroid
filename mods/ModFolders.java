@@ -29,7 +29,8 @@ public final class ModFolders {
     // Keep partial status distinct from the green enabled state and the theme accent.
     private static final int PARTIAL_YELLOW = 0xFFFFDD00;
     private final Skin skin;
-    private final AtomicFile notesFile;
+    private final AtomicFile notesFile, timesFile;
+    private ModTimes times;
     private ModNotes notes;
     private byte[] notesRevision;
     private boolean managing;
@@ -113,6 +114,7 @@ public final class ModFolders {
         user = profile;
         UUID id = UUID.nameUUIDFromBytes(root.getAbsolutePath().getBytes(StandardCharsets.UTF_8));
         file = new AtomicFile(new File(a.getNoBackupFilesDir(), "mods-" + id + ".bin"));
+        timesFile = new AtomicFile(new File(a.getNoBackupFilesDir(), "mod-times-" + id + ".bin"));
         notesFile = new AtomicFile(new File(a.getNoBackupFilesDir(), "mod-notes-" + id + ".bin"));
         screen = new Dialog(a, android.R.style.Theme_Material_NoActionBar) {
             @Override public void onBackPressed() { back(); }
@@ -268,7 +270,30 @@ public final class ModFolders {
         }
     }
 
+    // Called only on the worker, with a complete list. A damaged time index must not
+    // block access to the original folders or be replaced with fabricated dates.
+    private ModTimes observeTimes(ModTree folders, List<Addon> all) {
+        try {
+            byte[] original = read(timesFile);
+            ModTimes next = ModTimes.decode(original);
+            next.observe(folders, all, System.currentTimeMillis());
+            byte[] data = next.encode();
+            if (!Arrays.equals(original, data)) write(timesFile, original, data);
+            return next;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String date(long value) {
+        return value <= 0 ? "未知" : android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", value).toString();
+    }
+
     private void reload(String message, List<Addon> scan) {
+        reload(message, scan, null);
+    }
+
+    private void reload(String message, List<Addon> scan, Runnable after) {
         background("正在读取模组和分类…", () -> {
             byte[] bytes = read(file);
             ModNotes loadedNotes;
@@ -284,17 +309,20 @@ public final class ModFolders {
             final byte[] raw = meta;
             ModTree loaded = bytes == null ? new ModTree() : ModTree.decode(bytes);
             List<Addon> found = scan == null ? L4d2Addons.listAll(content, user) : scan;
+            ModTimes dates = observeTimes(loaded, found);
             return () -> {
                 revision = bytes;
                 tree = loaded;
                 notesRevision = raw;
                 notes = labels;
                 if (labels == null) alert("无法读取备注", "已暂停编辑以保留原文件，其他操作仍可用。");
+                times = dates;
                 items = found;
                 if (!here.isEmpty() && !virtual() && !tree.all().contains(here)) here = "";
                 exitSelection();
                 render();
                 if (message != null) alert("请检查切换结果", message);
+                else if (after != null) after.run();
             };
         });
     }
@@ -328,7 +356,8 @@ public final class ModFolders {
         background("正在保存分类…", () -> {
             byte[] data = next.encode();
             write(file, revision, data);
-            return () -> { tree = next; revision = data; go(dest); };
+            ModTimes dates = observeTimes(next, items);
+            return () -> { tree = next; revision = data; times = dates; go(dest); };
         });
     }
 
@@ -429,6 +458,13 @@ public final class ModFolders {
         if (managing) { toggle(key); return; }
         String details = a.entryName + "\n" + tree.path(tree.folder(key)) + "\n"
                 + (a.enabled ? "已启用" : "已禁用") + "  ·  " + sizeOf(a.size);
+        if (times == null) details += "\n时间记录不可用，请检查存储后刷新。";
+        else {
+            details += "\n\n添加时间  " + date(times.added(key))
+                    + "\n更新时间  " + date(times.updated(key));
+            if (times.modified(key) > 0) details += "\n文件修改  " + date(times.modified(key));
+            details += "\n添加和更新按本机首次发现及检测到变化的时间记录。";
+        }
         String original = a.title();
         if (original != null && !original.equals(title(a)) && !original.equals(a.entryName))
             details += "\n原名  " + original;
@@ -499,7 +535,12 @@ public final class ModFolders {
         int color = on == 0 ? Skin.MUTED : on == count ? Skin.OK : PARTIAL_YELLOW;
         String countLabel = count == 0 ? "空分类" : symbol + on + " / " + count;
         String detail = count == 0 ? "暂无模组" : on == 0 ? "全部禁用" : on == count ? "全部启用" : "部分启用";
-        rows.add(new Row(name, managing ? detail : hint, countLabel, color, selectedFolders.contains(id),
+        String sub = managing ? detail : hint;
+        if (!ALL.equals(id) && !LOOSE.equals(id)) {
+            long created = times == null ? 0 : times.created(id);
+            if (managing || created > 0) sub += "\n创建时间  " + date(created);
+        }
+        rows.add(new Row(name, sub, countLabel, color, selectedFolders.contains(id),
                 () -> { if (managing) toggleFolder(id); else go(id); }, () -> toggleFolder(id)));
     }
 
@@ -654,6 +695,10 @@ public final class ModFolders {
     }
 
     private void remove(List<String> groups, List<Addon> files) {
+        remove(groups, files, null);
+    }
+
+    private void remove(List<String> groups, List<Addon> files, Runnable after) {
         boolean onlyGroups = !groups.isEmpty();
         String path = onlyGroups ? (groups.size() == 1 ? tree.path(groups.get(0)) : groups.size() + " 个分类")
                 : (files.size() == 1 ? files.get(0).entryName : files.size() + " 个模组");
@@ -678,14 +723,14 @@ public final class ModFolders {
                 14, Skin.MUTED);
         label.setPadding(0, inset, 0, dp(host, 4));
         panel.addView(label);
-        add(actions, "移入回收站", false, () -> { dialog.dismiss(); previewTrash(groups, files, path, range, false); });
-        add(actions, "彻底删除", false, () -> { dialog.dismiss(); previewTrash(groups, files, path, range, true); });
+        add(actions, "移入回收站", false, () -> { dialog.dismiss(); previewTrash(groups, files, path, range, false, after); });
+        add(actions, "彻底删除", false, () -> { dialog.dismiss(); previewTrash(groups, files, path, range, true, after); });
         ((Button)actions.getChildAt(1)).setTextColor(Skin.ERROR);
         panel.addView(actions, MATCH_PARENT, WRAP_CONTENT);
         dialog.show();
     }
 
-    private void previewTrash(List<String> groups, List<Addon> files, String path, String range, boolean permanent) {
+    private void previewTrash(List<String> groups, List<Addon> files, String path, String range, boolean permanent, Runnable after) {
         List<String> keys = new ArrayList<>();
         StringBuilder names = new StringBuilder();
         long bytes = 0;
@@ -716,7 +761,7 @@ public final class ModFolders {
                     // Use the verified, isolated file set even for immediate removal.
                     if (permanent) ModTrash.purge(content, bin);
                     return null;
-                }));
+                }, after));
     }
 
     private void trash() {
@@ -765,6 +810,10 @@ public final class ModFolders {
     private interface Mutation { List<Addon> apply() throws IOException; }
 
     private void mutate(String status, Mutation mutation) {
+        mutate(status, mutation, null);
+    }
+
+    private void mutate(String status, Mutation mutation, Runnable after) {
         refreshHost = true;
         background(status, () -> {
             ActivityManager am = (ActivityManager)host.getSystemService(Context.ACTIVITY_SERVICE);
@@ -775,7 +824,7 @@ public final class ModFolders {
                     throw new IOException("请先完全退出游戏再管理模组。");
             try {
                 List<Addon> verified = mutation.apply();
-                return () -> reload(null, verified);
+                return () -> reload(null, verified, after);
             } catch (IOException | RuntimeException ex) {
                 return () -> reload(ex.toString(), null);
             }
@@ -783,12 +832,52 @@ public final class ModFolders {
     }
 
     private void checkResources(List<Addon> added, Runnable proceed) {
+        checkResources(added, proceed, Collections.emptySet());
+    }
+
+    // Carry names only between scans. Resolve actions against the new list, never
+    // reuse a file object from before a move, a restore or an external change.
+    private void showReport(ModConflicts.Result result, List<Addon> scanned, String summaryText,
+                            Set<String> previous) {
+        Set<String> keys = new LinkedHashSet<>();
+        for (ModConflicts.Hit hit : result.hits) keys.addAll(hit.keys);
+        keys.addAll(previous);
+        List<Addon> involved = new ArrayList<>();
+        for (Addon a : scanned) if (keys.contains(ModBatch.key(a))) involved.add(a);
+        Set<String> retained = new HashSet<>();
+        for (Addon a : involved) retained.add(ModBatch.key(a));
+        Runnable refresh = () -> checkResources(Collections.emptyList(), null, retained);
+        ModConflictView.show(host, skin, result, involved, summaryText, new ModConflictView.Actions() {
+            public String title(Addon a) { return ModFolders.this.title(a); }
+            public String folder(Addon a) {
+                String id = tree.folder(ModBatch.key(a));
+                return id.isEmpty() ? "未分类" : tree.path(id);
+            }
+            public void locate(Addon a) {
+                String id = tree.folder(ModBatch.key(a));
+                go(id.isEmpty() ? LOOSE : id);
+                search.setText(a.entryName);
+                list.setSelection(0);
+            }
+            public void toggle(Addon a) {
+                preview(!a.enabled, Collections.singletonList(a), refresh);
+            }
+            public void remove(Addon a) {
+                ModFolders.this.remove(Collections.emptyList(), Collections.singletonList(a), refresh);
+            }
+            public void refresh() { refresh.run(); }
+        });
+    }
+
+    private void checkResources(List<Addon> added, Runnable proceed, Set<String> previous) {
         background("正在检查 VPK 资源路径…", () -> {
             List<Addon> candidates = new ArrayList<>();
             Set<String> focus = new HashSet<>();
             Map<String, String> labels = new HashMap<>();
             for (Addon a : added) focus.add(ModBatch.key(a));
-            for (Addon a : L4d2Addons.listAll(content, user)) {
+            List<Addon> all = L4d2Addons.listAll(content, user);
+            ModTimes dates = observeTimes(tree, all);
+            for (Addon a : all) {
                 String key = ModBatch.key(a);
                 if (!a.enabled && !focus.contains(key)) continue;
                 candidates.add(a);
@@ -801,7 +890,8 @@ public final class ModFolders {
                     .append("。\n同路径内容不同 ").append(result.hits.size())
                     .append(" 处，校验相同 ").append(result.identical).append(" 处。");
             if (!result.hits.isEmpty()) report.append("\n同名资源可能互相覆盖，不一定导致闪退。");
-            for (ModConflicts.Hit hit : result.hits) {
+            String header = report.toString();
+            if (proceed != null) for (ModConflicts.Hit hit : result.hits) {
                 if (report.length() > 16000) { report.append("\n…仅展示部分冲突"); break; }
                 report.append("\n\n").append(hit.path);
                 for (String key : hit.keys) {
@@ -809,6 +899,7 @@ public final class ModFolders {
                     report.append("\n• ").append(labels.get(key));
                 }
             }
+            int tail = report.length();
             if (!result.warnings.isEmpty()) {
                 report.append("\n\n未完整检查 ").append(result.warnings.size()).append(" 项");
                 for (String warning : result.warnings.subList(0, Math.min(10, result.warnings.size())))
@@ -816,10 +907,28 @@ public final class ModFolders {
             }
             report.append("\n\n跳过公共入口和元数据。仅比较 VPK 目录中的路径、CRC 和大小，无法判断脚本逻辑或加载顺序。");
             return () -> {
+                items = all;
+                times = dates;
                 render();
-                if (proceed == null) alert("冲突检查", report.toString());
-                else if (result.hits.isEmpty() && result.warnings.isEmpty()) proceed.run();
-                else confirm("请核对冲突和跳过项", report.toString(), "仍要启用", proceed);
+                String summaryText = header + report.substring(tail);
+                if (proceed == null) {
+                    showReport(result, all, summaryText, previous);
+                } else if (result.hits.isEmpty() && result.warnings.isEmpty()) {
+                    proceed.run();
+                } else {
+                    AlertDialog.Builder dialog = new AlertDialog.Builder(host)
+                            .setTitle("请核对冲突和跳过项").setMessage(report.toString())
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("仍要启用", (d, i) -> proceed.run());
+                    // Opening the report abandons this pending batch. Any later
+                    // enable request gets a fresh check and a separate confirmation.
+                    if (!result.hits.isEmpty()) dialog.setNeutralButton("处理冲突", (d, i) -> {
+                        exitSelection();
+                        render();
+                        showReport(result, all, summaryText, previous);
+                    });
+                    dialog.show();
+                }
             };
         });
     }
@@ -843,6 +952,10 @@ public final class ModFolders {
     }
 
     private void preview(boolean enable, List<Addon> targets) {
+        preview(enable, targets, null);
+    }
+
+    private void preview(boolean enable, List<Addon> targets, Runnable after) {
         List<Addon> changed = new ArrayList<>();
         StringBuilder names = new StringBuilder();
         for (Addon a : targets) {
@@ -860,7 +973,7 @@ public final class ModFolders {
         Runnable review = () -> confirm(verb + " " + changed.size() + " 个模组？",
                 "仅移动下列模组和配套文件到 " + (enable ? "addons" : "addons_disabled")
                         + "，同步启用清单。下次启动游戏生效。\n" + names, verb,
-                () -> mutate("正在切换模组…", () -> ModBatch.apply(content, user, changed, enable)));
+                () -> mutate("正在切换模组…", () -> ModBatch.apply(content, user, changed, enable), after));
         if (enable) checkResources(changed, review);
         else review.run();
     }
