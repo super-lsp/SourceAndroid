@@ -1,8 +1,31 @@
-# 求生之路 2 安卓启动器 · 简体中文补丁
+# 求生之路 2 安卓启动器 · 简体中文选线测试版
+
+## 下载启动器
+
+普通安装请选纯汉化版。想试用 Steam 自动选线时，请选测试版。每台设备只需安装一个对应架构的 APK。
+
+| 版本 | ARM64（64 位） | ARMv7（32 位） |
+| --- | --- | --- |
+| [纯汉化版](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN/Left4Dead2Android-0.1.9-zh-CN-arm64-v8a.apk) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN/Left4Dead2Android-0.1.9-zh-CN-armeabi-v7a.apk) |
+| [自动选线测试版](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN-route.1) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-route.1/Left4Dead2Android-0.1.9-zh-CN-route-arm64-v8a.apk) | [下载 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-zh-CN-route.1/Left4Dead2Android-0.1.9-zh-CN-route-armeabi-v7a.apk) |
+
+两版使用相同的社区签名，切换前请暂停下载、备份存档与设置并保持架构一致。每个版本的发布页都提供 `SHA256SUMS.txt`。自动选线已通过模拟测试，手机直连 Steam 的效果待实测。
+
+[纯汉化补丁源码](https://github.com/super-lsp/SourceAndroid/tree/zh-CN) · [选线补丁源码](https://github.com/super-lsp/SourceAndroid/tree/test/cdn-route) · [Java 选线逻辑](https://github.com/super-lsp/SourceAndroid/tree/test/cdn-route/route)
+
+上游发行仓库没有提供完整安卓工程。这里公开的是应用于 0.1.9 发行包的补丁源码、译文、构建脚本和测试。
 
 适配 [tinsarfal/SourceAndroid 0.1.9](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 的 ARM64 和 ARMv7 版本。本分支提供社区译文、打包脚本和校验工具。游戏数据需自行提供，或在启动器中通过 Steam 下载已拥有的游戏。
 
 **安装前请备份存档和设置。** 汉化包沿用原包名，使用独立签名，不能直接覆盖原版。启动器的检查更新功能仍指向上游，原版 APK 也不能直接覆盖汉化版。请妥善保管本地签名密钥和密码，以后升级需要复用同一密钥。
+
+## 选线测试版
+
+分支 `test/cdn-route` 在[纯汉化分支](https://github.com/super-lsp/SourceAndroid/tree/zh-CN)基础上增加 Steam 分块自动选线。桌面应用名为“求生之路 2 · 选线测试”。从启动器进入“从 Steam 下载”，传输游戏或工坊的 Steam 数据块时自动比较候选节点。直接下载网页文件、获取清单和校验本地文件不参与选线。
+
+同一包名无法同时安装两个版本。先暂停任务并备份存档和设置。如果已经安装用相同密钥签名的纯汉化版，选择相同架构的测试包覆盖安装。需要回退时用同签名、同架构的纯汉化包覆盖。遇到签名冲突请先保留原安装及备份。
+
+测速时请在同一网络下对比两个版本，保持代理状态一致，避开登录、校验和解压阶段。每次记录连续传输至少 60 秒的平均速度、近期节点与停顿情况。节点名只表示最近处理数据的主机，速度是全部并发任务已收到的压缩数据量估算值。剩余时间按解压后的数据进度估算，样本不足时隐藏。只有一个可用节点、所有线路都慢或瓶颈在本地时，自动选线可能没有收益。更多细节见 [SA-002](docs/modules/SA-002-Steam自动选线.md)。
 
 ## 汉化范围
 
@@ -30,16 +53,29 @@ if (-not (Test-Path -LiteralPath $ks)) {
     keytool -genkeypair -keystore $ks -storetype PKCS12 -alias sourceandroid-zh -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=SourceAndroid zh-CN community build"
     if ($LASTEXITCODE -ne 0) { throw "创建密钥失败" }
 }
-python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\dist"
+python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\route-test-dist"
 ```
 
-如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
+输出文件为 `Left4Dead2Android-0.1.9-zh-CN-route-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-zh-CN-route-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
 
 ## 如何核验
 
-- `python -B -m unittest -v test_build` 检查替换范围、受保护的字面量、条件判断、格式占位符、资源表和归档完整性。
-- 双架构脚本核对输入哈希、APK 签名、16 KiB ZIP 对齐及文件内容。除主 DEX、资源字符串池和签名外，清单、游戏引擎、其他 DEX、图标和运行资源沿用原包。
+- `python -B -m unittest -v test_build test_route` 检查替换范围、受保护的字面量、条件判断、格式占位符、资源表和归档完整性。
+- 双架构脚本核对输入哈希、APK 签名、16 KiB ZIP 对齐及文件内容。主 DEX 增加下载回调，`classes7.dex` 包含选线与统计逻辑。清单、游戏引擎、原有的第二至第六个 DEX、图标和其他运行资源沿用原包。
 - `python -B verify_zh.py 原版.apk 汉化版.apk` 可单独回读译文、架构和其余文件。静态校验不涵盖 Steam 登录、游戏运行或联机。
+
+在仓库根目录运行下列 PowerShell 命令测试选线。最后一项使用回环地址的 HTTP 服务，测试不使用 Steam 账户。
+
+```powershell
+$classes = Join-Path $env:TEMP ("sa-route-" + [guid]::NewGuid())
+$src = (Get-ChildItem -LiteralPath .\route -File -Filter *.java).FullName
+javac -encoding UTF-8 --release 8 -Xlint:-options -d $classes $src
+if ($LASTEXITCODE) { throw "编译失败" }
+foreach ($test in 'RoutePolicyTest','RouteStatsTest','RouteBridgeTest','RouteLoopbackTest') {
+    java -ea -cp $classes "com.sourceandroid.route.$test"
+    if ($LASTEXITCODE) { throw $test }
+}
+```
 
 ## 维护词表
 

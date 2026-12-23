@@ -26,9 +26,17 @@ def verify(original, localized):
     with ZipFile(localized) as z:
         dex = z.read("classes.dex")
         table = z.read("resources.arsc")
+        route = z.read("classes7.dex")
         if f"lib/{abi}/libengine.so" not in z.namelist():
             raise ValueError("Wrong ABI")
     pool = dex_strings(dex)
+    helpers = dex_strings(route)
+    for cls in ("RoutePolicy", "RouteStats", "RouteBridge"):
+        name = f"Lcom/sourceandroid/route/{cls};".encode()
+        if name not in helpers or (cls == "RouteBridge" and name not in pool):
+            raise ValueError(f"Missing routing helper or entry point: {cls}")
+    if any(name.startswith(b"Lcom/sourceandroid/route/") and b"Test" in name for name in helpers):
+        raise ValueError("Test classes leaked into the APK")
     for value in ["设置与工具", "显示与控制", "玩家名称", "局域网合作", "从 Steam 下载",
                   "模组管理", "按键布局", "换弹", "重新加载", "schinese", "left4dead2",
                   "Left 4 Dead 2", "c1m1_hotel", "c14m2_lighthouse", "waiting", "-language"]:
@@ -45,7 +53,7 @@ def verify(original, localized):
     for value in data["resources"].values():
         if build.pool_entry(value) not in table:
             raise ValueError(f"Translation missing in resources: {value!r}")
-    build.verify_archive(original, localized, {"classes.dex": dex, "resources.arsc": table})
+    build.verify_archive(original, localized, {"classes.dex": dex, "classes7.dex": route, "resources.arsc": table})
     print(f"{abi}: {len(data['dex'])} DEX translations and "
           f"{len(data['resources'])} resources found. Other entries match.")
 
