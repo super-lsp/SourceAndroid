@@ -26,6 +26,8 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 /** Overlay for the existing L4D2 manager. Never changes names or paths to represent categories. */
 @SuppressWarnings("deprecation")
 public final class ModFolders {
+    // Keep partial status distinct from the green enabled state and the theme accent.
+    private static final int PARTIAL_YELLOW = 0xFFFFDD00;
     private final Skin skin;
     private final AtomicFile notesFile;
     private ModNotes notes;
@@ -390,7 +392,7 @@ public final class ModFolders {
                 check.setChecked(checked);
                 check.setClickable(false);
                 check.setFocusable(false);
-                check.setButtonTintList(android.content.res.ColorStateList.valueOf(checked ? skin.accent : Skin.MUTED));
+                check.setButtonTintList(android.content.res.ColorStateList.valueOf(checked ? Skin.TEXT : Skin.MUTED));
                 check.setScaleX(1.35f);
                 check.setScaleY(1.35f);
                 check.setMinWidth(dp(host, 40));
@@ -494,7 +496,7 @@ public final class ModFolders {
             if (a.enabled) on++;
         }
         String symbol = count == 0 ? "" : on == 0 ? "○ " : on == count ? "● " : "◐ ";
-        int color = on == 0 ? Skin.MUTED : on == count ? Skin.OK : skin.accent;
+        int color = on == 0 ? Skin.MUTED : on == count ? Skin.OK : PARTIAL_YELLOW;
         String countLabel = count == 0 ? "空分类" : symbol + on + " / " + count;
         String detail = count == 0 ? "暂无模组" : on == 0 ? "全部禁用" : on == count ? "全部启用" : "部分启用";
         rows.add(new Row(name, managing ? detail : hint, countLabel, color, selectedFolders.contains(id),
