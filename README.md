@@ -1,21 +1,21 @@
 # 求生之路 2 安卓社区增强版
 
-简体中文启动器 · Steam 下载自动选线 · 陀螺仪瞄准 · 多级模组分类
+简体中文启动器 · Steam 下载自动选线 · 陀螺仪瞄准 · 多级分类与冲突检查
 
 基于 [tinsarfal/SourceAndroid 0.1.9](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 的社区补丁。两个架构都包含以上四项功能，选一个 APK 安装即可。需自备游戏文件，或在启动器中通过 Steam 下载已拥有的游戏。
 
 ## 下载安装包
 
-| 设备 | 社区版 0.1.9 · 第 1 版 | 验证情况 |
+| 设备 | 社区版 0.1.9 · 第 2 版 | 验证情况 |
 | --- | --- | --- |
-| 多数安卓手机，含 OnePlus | **[下载 ARM64 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.1/Left4Dead2Android-0.1.9-community.1-arm64-v8a.apk)** | Android 16 真机进图，实测模组管理 |
-| 需要 32 位应用的旧设备 | [下载 ARMv7 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.1/Left4Dead2Android-0.1.9-community.1-armeabi-v7a.apk) | 签名、对齐、包内容已核对，真机待测 |
+| 多数安卓手机，含 OnePlus | **[下载 ARM64 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.2/Left4Dead2Android-0.1.9-community.2-arm64-v8a.apk)** | Android 16 真机验证模组管理 |
+| 需要 32 位应用的旧设备 | [下载 ARMv7 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.2/Left4Dead2Android-0.1.9-community.2-armeabi-v7a.apk) | 签名、对齐、包内容已核对，真机待测 |
 
-[本版说明和 SHA-256 校验值](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-community.1) · [所有历史版本](https://github.com/super-lsp/SourceAndroid/releases) · [更新记录](docs/changes/修改记录.md)
+[本版说明和 SHA-256 校验值](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-community.2) · [更新记录](docs/changes/修改记录.md)
 
 **安装前先备份存档和设置，暂停下载并退出游戏。** 同签名、同架构的社区版可以覆盖安装。原作者版本的签名不同，直接覆盖会失败，遇到冲突请先保留原安装和数据。启动器内的更新检查仍指向上游，请从本仓库的 Releases 获取社区更新。
 
-本版沿用桌面名称「求生之路 2 · 陀螺仪」。打开 **模组管理 → 模组分类** 即可确认已是增强版。GitHub 自动生成的 Source code 压缩包用于查看和构建补丁，手机安装请选上方 APK。
+桌面名称为「求生之路2」，陀螺仪仍在「设置与工具」。打开 **模组管理 → 模组分类** 即可确认已是增强版。GitHub 自动生成的 Source code 压缩包用于查看和构建补丁，手机安装请选上方 APK。
 
 ## 功能入口
 
@@ -28,9 +28,11 @@
 
 ### 如何整理模组
 
-1. 在游戏数据的 `left4dead2/addons/` 放入本地 VPK，或在启动器里导入。首次打开分类页，在「未分类」或「全部模组」中勾选文件。
-2. 先建分类和子分类，例如「武器 → 近战武器 → 砍刀」。选中多个模组后点「归类」。整理分类只写索引，删除分类会保留模组。
-3. 退出游戏后用「整组启用」或「整组禁用」，确认预览清单。启动器会在 `addons/` 和 `addons_disabled/` 之间移动对应文件并同步启用清单。操作期间不要强行关闭应用。地图的不同版本建议分开启用。
+1. 把 VPK 放入游戏数据的 `left4dead2/addons/`，或在启动器里导入。打开 **模组管理 → 模组分类**。本地附加内容默认折叠，可以展开查看原版缩略图和单包开关。
+2. 新建分类，点按进入子分类。长按分类或模组进入多选，整行可点。选中模组后可点「归类」。点按单个模组可以查看详情、设置显示名和备注，不改文件名。
+3. 退出游戏后长按分类，可整组启停、重命名、更改上级或删除。整组包含下级。启停会在 `addons/` 和 `addons_disabled/` 间移动文件并同步清单。操作期间不要强行关闭应用。
+4. 「冲突检查」查看已启用 VPK 的同路径资源。分类页批量启用前会检查新增冲突。同名地图和多个版本请分开启用。
+5. 长按后点底栏「删除」。选模组只处理勾选项，选分类时还可选「只删除分类」保留文件。「移入回收站」可从 **更多 → 回收站** 恢复。**彻底删除** 和回收站内的 **永久删除** 均无法撤销，确认前请核对清单。
 
 已有分类可按[导入格式](docs/modules/SA-004-模组分类.md#导入已有分类)准备 `left4dead2/mod-folders.tsv`。社区包不附带个人分类表、第三方模组或完整游戏本体。
 
@@ -46,11 +48,7 @@
 
 `main` 是唯一维护分支，包含社区补丁源码、中文词表、构建脚本和测试。完整引擎源码未随上游发行包提供。上游项目见 [tinsarfal/SourceAndroid](https://github.com/tinsarfal/SourceAndroid)，原作者社区见 [Discord](https://discord.gg/MyEy5PefaN)。
 
-| 历史版本 | 安装包 | 对应源码 |
-| --- | --- | --- |
-| 纯汉化 | [下载](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN) | [查看](https://github.com/super-lsp/SourceAndroid/tree/v0.1.9-zh-CN) |
-| 自动选线测试版 | [下载](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN-route.1) | [查看](https://github.com/super-lsp/SourceAndroid/tree/v0.1.9-zh-CN-route.1) |
-| 陀螺仪测试版 | [下载](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN-gyro.1) | [查看](https://github.com/super-lsp/SourceAndroid/tree/v0.1.9-zh-CN-gyro.1) |
+仅公开最新一版安装包。历史源码可在 [Tags](https://github.com/super-lsp/SourceAndroid/tags) 中查看。
 
 ## 在 Windows 上打包
 
@@ -75,7 +73,7 @@ if (-not (Test-Path -LiteralPath $ks)) {
 python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\mods-dist"
 ```
 
-本地构建的输出文件为 `Left4Dead2Android-0.1.9-zh-CN-route-gyro-mods-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-zh-CN-route-gyro-mods-armeabi-v7a.apk`。发布附件按社区版号重命名，文件内容不变。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
+本地构建的输出文件为 `Left4Dead2Android-0.1.9-community.2-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-community.2-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
 
 ## 如何核验
 

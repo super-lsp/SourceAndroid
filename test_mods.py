@@ -38,7 +38,7 @@ class FolderTests(unittest.TestCase):
 
     def test_dex(self):
         import verify_zh
-        names = {f"Lcom/sourceandroid/Mod{s};" for s in ("Tree", "Batch", "Folders", "Transfer", "Conflicts", "Notes", "Trash")}
+        names = {f"Lcom/sourceandroid/Mod{s};" for s in ("Tree", "Batch", "Folders", "Transfer", "Conflicts", "Notes", "Trash", "Recovery")}
         names |= {f"Lcom/sourceandroid/Gyro{s};" for s in ("Settings", "Motion", "Config", "Game")}
         names.add("Lorg/libsdl/app/GyroMouse;")
         verify_zh.check_feature_classes(names | {'Lcom/sourceandroid/ModFolders$1;'})
@@ -72,8 +72,8 @@ class FolderTests(unittest.TestCase):
         code = (MODS / "ModFolders.java").read_text("utf8")
         footer = code.split("private void updateActions()", 1)[1].split("private void ", 1)[0]
         self.assertLess(footer.index("if (!managing)"), footer.index('"全选"'))
-        for hook in ("ModTrash.put(", "ModTrash.restore(", "ModTrash.purge(", "snapshotBranch(",
-                     "restoreBranch(", "deleteBranch(", "只删除分类", "移入回收站", "永久删除"):
+        for hook in ("ModTrash.put(", "ModTrash.restore(", "ModTrash.purge(", "ModRecovery.take(",
+                     "ModRecovery.restore(", "只删除分类", "移入回收站", "永久删除"):
             self.assertTrue(hook in code, hook)
 
     def test_direct_delete_requires_review(self):
@@ -85,9 +85,18 @@ class FolderTests(unittest.TestCase):
         self.assertLess(part.index("confirm("), part.index("ModTrash.put("))
         self.assertLess(part.index("write(file,"), part.index("if (permanent) ModTrash.purge(content, bin)"))
 
+    def test_group_and_mod_controls(self):
+        code = (MODS / "ModFolders.java").read_text("utf8")
+        self.assertFalse("folderMenu(" in code)
+        for item in ("new CheckBox(host)", "setClickable(false)", "b.setTextSize(16)",
+                     "toggleFolder(", 'add(footer, "删除"', "onlyGroups", "selectedFolders",
+                     "ModRecovery.take(", "ModRecovery.restore(", "已启用", "已禁用"):
+            with self.subTest(item=item):
+                self.assertTrue(item in code)
+
     def test_java(self):
         with tempfile.TemporaryDirectory() as tmp:
-            src = [MODS / (n + ".java") for n in ("ModTree", "ModBatch", "ModTransfer", "ModConflicts", "ModNotes", "ModTrash")]
+            src = [MODS / (n + ".java") for n in ("ModTree", "ModBatch", "ModTransfer", "ModConflicts", "ModNotes", "ModTrash", "ModRecovery")]
             tests = [MODS / "test" / (p.stem + "Test.java") for p in src]
             subprocess.run(["javac", "-encoding", "UTF-8", "--release", "8",
                             "-Xlint:all,-options,-deprecation", "-Werror", "-d", tmp,
