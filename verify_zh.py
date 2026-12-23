@@ -47,7 +47,7 @@ def check_gyro_classes(classes):
 
 
 def check_feature_classes(classes):
-    mods = {f"Lcom/sourceandroid/Mod{name};" for name in ("Tree", "Batch", "Folders", "Transfer", "Notes", "Conflicts", "Trash", "Recovery")}
+    mods = {f"Lcom/sourceandroid/Mod{name};" for name in ("Tree", "Batch", "Folders", "Transfer", "Notes", "Conflicts", "Trash", "Recovery", "Times", "ConflictView")}
     if not mods.issubset(classes):
         raise ValueError("Missing mod manager class definitions")
     check_gyro_classes({cls for cls in classes if cls not in mods and cls.split("$", 1)[0] + ";" not in mods})

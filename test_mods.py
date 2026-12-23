@@ -38,7 +38,7 @@ class FolderTests(unittest.TestCase):
 
     def test_dex(self):
         import verify_zh
-        names = {f"Lcom/sourceandroid/Mod{s};" for s in ("Tree", "Batch", "Folders", "Transfer", "Conflicts", "Notes", "Trash", "Recovery")}
+        names = {f"Lcom/sourceandroid/Mod{s};" for s in ("Tree", "Batch", "Folders", "Transfer", "Conflicts", "Notes", "Trash", "Recovery", "Times", "ConflictView")}
         names |= {f"Lcom/sourceandroid/Gyro{s};" for s in ("Settings", "Motion", "Config", "Game")}
         names.add("Lorg/libsdl/app/GyroMouse;")
         verify_zh.check_feature_classes(names | {'Lcom/sourceandroid/ModFolders$1;'})
@@ -115,9 +115,27 @@ class FolderTests(unittest.TestCase):
         self.assertTrue(210 <= green <= red)
         self.assertLessEqual(blue, 40)
 
+    def test_conflict_report_targets_one_file_and_rechecks(self):
+        code = (MODS / "ModFolders.java").read_text("utf8")
+        self.assertTrue("ModConflictView.show(" in code)
+        ui = (MODS / "ModConflictView.java").read_text("utf8")
+        for action in ("locate", "toggle", "remove", "refresh"):
+            self.assertTrue("actions." + action + "(" in ui, action)
+        for item in ("Collections.singletonList(a), refresh", "search.setText(a.entryName)",
+                     "hit.keys", "仍要启用", "reload(null, verified, after)", "处理冲突"):
+            self.assertTrue(item in code, item)
+        self.assertFalse("ModTrash.purge" in ui)
+        self.assertFalse(".delete(" in ui)
+
+    def test_time_metadata_is_independent(self):
+        code = (MODS / "ModFolders.java").read_text("utf8")
+        for item in ("mod-times-", "ModTimes.decode(", "times.created(", "times.added(",
+                     "times.updated(", "times.modified(", "添加时间", "更新时间", "创建时间", "未知"):
+            self.assertTrue(item in code, item)
+
     def test_java(self):
         with tempfile.TemporaryDirectory() as tmp:
-            src = [MODS / (n + ".java") for n in ("ModTree", "ModBatch", "ModTransfer", "ModConflicts", "ModNotes", "ModTrash", "ModRecovery")]
+            src = [MODS / (n + ".java") for n in ("ModTree", "ModBatch", "ModTransfer", "ModConflicts", "ModNotes", "ModTrash", "ModRecovery", "ModTimes")]
             tests = [MODS / "test" / (p.stem + "Test.java") for p in src]
             subprocess.run(["javac", "-encoding", "UTF-8", "--release", "8",
                             "-Xlint:all,-options,-deprecation", "-Werror", "-d", tmp,

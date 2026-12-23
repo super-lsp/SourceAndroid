@@ -6,12 +6,12 @@
 
 ## 下载安装包
 
-| 设备 | 社区版 0.1.9 · 第 2 版 | 验证情况 |
+| 设备 | 社区版 0.1.9 · 第 3 版 | 验证情况 |
 | --- | --- | --- |
-| 多数安卓手机，含 OnePlus | **[下载 ARM64 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.2/Left4Dead2Android-0.1.9-community.2-arm64-v8a.apk)** | Android 16 真机验证模组管理 |
-| 需要 32 位应用的旧设备 | [下载 ARMv7 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.2/Left4Dead2Android-0.1.9-community.2-armeabi-v7a.apk) | 签名、对齐、包内容已核对，真机待测 |
+| 多数安卓手机，含 OnePlus | **[下载 ARM64 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.3/Left4Dead2Android-0.1.9-community.3-arm64-v8a.apk)** | Android 16 真机验证模组管理 |
+| 需要 32 位应用的旧设备 | [下载 ARMv7 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.3/Left4Dead2Android-0.1.9-community.3-armeabi-v7a.apk) | 签名、对齐、包内容已核对，真机待测 |
 
-[本版说明和 SHA-256 校验值](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-community.2) · [更新记录](docs/changes/修改记录.md)
+[本版说明和 SHA-256 校验值](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-community.3) · [更新记录](docs/changes/修改记录.md)
 
 **安装前先备份存档和设置，暂停下载并退出游戏。** 同签名、同架构的社区版可以覆盖安装。原作者版本的签名不同，直接覆盖会失败，遇到冲突请先保留原安装和数据。启动器内的更新检查仍指向上游，请从本仓库的 Releases 获取社区更新。
 
@@ -29,9 +29,9 @@
 ### 如何整理模组
 
 1. 把 VPK 放入游戏数据的 `left4dead2/addons/`，或在启动器里导入。打开 **模组管理 → 模组分类**。本地附加内容默认折叠，可以展开查看原版缩略图和单包开关。
-2. 新建分类，点按进入子分类。长按分类或模组进入多选，整行可点。选中模组后可点「归类」。点按单个模组可以查看详情、设置显示名和备注，不改文件名。
+2. 新建分类，点按进入子分类。长按分类或模组进入多选，整行可点。选中模组后可点「归类」。点按单个模组可以查看详情、设置显示名和备注，不改文件名。详情里可查看本机添加和更新时间，长按分类可看创建时间。旧记录无法追溯时显示「未知」。
 3. 退出游戏后长按分类，可整组启停、重命名、更改上级或删除。整组包含下级。启停会在 `addons/` 和 `addons_disabled/` 间移动文件并同步清单。操作期间不要强行关闭应用。
-4. 「冲突检查」查看已启用 VPK 的同路径资源。分类页批量启用前会检查新增冲突。同名地图和多个版本请分开启用。
+4. 「冲突检查」列出已启用 VPK 的同路径冲突。点模组查看具体路径和关联项，选择「定位」「禁用」或「删除」。禁用后本次报告仍可重新启用。启用前发现冲突时，可点「处理冲突」取消本次启用并打开报告。同名地图和多个版本请分开启用。
 5. 长按后点底栏「删除」。选模组只处理勾选项，选分类时还可选「只删除分类」保留文件。「移入回收站」可从 **更多 → 回收站** 恢复。**彻底删除** 和回收站内的 **永久删除** 均无法撤销，确认前请核对清单。
 
 已有分类可按[导入格式](docs/modules/SA-004-模组分类.md#导入已有分类)准备 `left4dead2/mod-folders.tsv`。社区包不附带个人分类表、第三方模组或完整游戏本体。
@@ -73,7 +73,7 @@ if (-not (Test-Path -LiteralPath $ks)) {
 python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\mods-dist"
 ```
 
-本地构建的输出文件为 `Left4Dead2Android-0.1.9-community.2-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-community.2-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
+本地构建的输出文件为 `Left4Dead2Android-0.1.9-community.3-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-community.3-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
 
 ## 如何核验
 
