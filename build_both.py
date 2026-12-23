@@ -27,7 +27,7 @@ def main():
     for path in (a.ks, a.out):
         if path.resolve().is_relative_to(ROOT):
             p.error("Keep the signing key and APKs outside this checkout")
-    outputs = {abi: a.out / f"{BASE}-zh-CN-route-gyro-mods-{abi}.apk" for abi in SOURCES}
+    outputs = {abi: a.out / f"{BASE}-community.2-{abi}.apk" for abi in SOURCES}
     for abi, name in SOURCES.items():
         if build.APK_HASHES.get(build.sha256(a.inputs / name)) != abi:
             p.error(f"Unexpected upstream APK: {name}")

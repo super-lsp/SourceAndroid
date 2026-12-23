@@ -26,7 +26,9 @@ class Hooks(unittest.TestCase):
         script = Path(__file__).with_name("build.py").read_text("utf8")
         self.assertIn("route_patch.install(", script)
         script = Path(__file__).with_name("build_both.py").read_text("utf8")
-        self.assertIn("zh-CN-route", script)
+        self.assertIn('f"{BASE}-community.2-{abi}.apk"', script)
+        self.assertIn('"test_route"', script)
+        self.assertIn('ROOT / "verify_zh.py"', script)
 
     def test_secondary_dex_is_the_only_allowed_addition(self):
         with tempfile.TemporaryDirectory() as td:
