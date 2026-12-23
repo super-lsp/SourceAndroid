@@ -4,7 +4,7 @@ import android.view.View;
 import android.widget.*;
 import android.graphics.Typeface;
 final class Skin {
-    static int TEXT, MUTED, ERROR;
+    static int TEXT, MUTED, ERROR, OK;
     static Typeface HEAD;
     int accent, BG;
     native Button primary(String title, Runnable action);
