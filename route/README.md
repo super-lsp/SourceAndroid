@@ -6,4 +6,4 @@
 
 只有这三个类及其内部类会打入 `classes7.dex`。其余 Java 文件用于离线测试。
 
-[构建和测试方法](../README.md) · [补丁接入点](../route_patch.py) · [下载测试版](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-zh-CN-route.1)
+[构建和测试方法](../README.md) · [补丁接入点](../route_patch.py) · [下载社区版](https://github.com/super-lsp/SourceAndroid/releases/latest)
