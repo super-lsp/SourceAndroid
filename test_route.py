@@ -26,7 +26,7 @@ class Hooks(unittest.TestCase):
         script = Path(__file__).with_name("build.py").read_text("utf8")
         self.assertIn("route_patch.install(", script)
         script = Path(__file__).with_name("build_both.py").read_text("utf8")
-        self.assertIn('f"{BASE}-community.3-{abi}.apk"', script)
+        self.assertIn('f"{BASE}-community.8-test-{abi}.apk"', script)
         self.assertIn('"test_route"', script)
         self.assertIn('ROOT / "verify_zh.py"', script)
 

@@ -40,6 +40,7 @@ class FolderTests(unittest.TestCase):
         import verify_zh
         names = {f"Lcom/sourceandroid/Mod{s};" for s in ("Tree", "Batch", "Folders", "Transfer", "Conflicts", "Notes", "Trash", "Recovery", "Times", "ConflictView")}
         names |= {f"Lcom/sourceandroid/Gyro{s};" for s in ("Settings", "Motion", "Config", "Game")}
+        names |= {f"Lcom/sourceandroid/{s};" for s in ("LanHub", "LanMapPicker", "LanMaps", "LanRoom", "LanNetwork")}
         names.add("Lorg/libsdl/app/GyroMouse;")
         verify_zh.check_feature_classes(names | {'Lcom/sourceandroid/ModFolders$1;'})
         for cls in names:

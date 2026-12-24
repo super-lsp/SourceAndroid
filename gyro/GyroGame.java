@@ -41,6 +41,12 @@ public final class GyroGame implements SensorEventListener, ViewTreeObserver.OnW
 
     public static void userDirectory(File root) { user = root; }
 
+    // Keep a single DEX reference for both lifecycle events.
+    public static void lifecycle(Activity a, boolean foreground) {
+        if (foreground) resume(a);
+        else pause(a);
+    }
+
     public static void resume(Activity a) {
         if (active != null) active.stop();
         try {

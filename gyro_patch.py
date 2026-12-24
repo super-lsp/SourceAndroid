@@ -1,6 +1,7 @@
 """Install phone gyro controls in a separate DEX. Engine and original SDL code stay intact."""
 from pathlib import Path
 import subprocess
+import lan_patch
 
 from route_patch import edit
 from mod_patch import patch_manager
@@ -20,6 +21,7 @@ def patch_launcher(text):
 
     invoke-virtual {p1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V"""
     # v0 is overwritten by selectedProfile immediately after this row.
+    text = lan_patch.launcher(text)
     return edit(text, "renderTools", [(row, row + f"""
     iget-object v0, p0, Lcom/sourceandroid/LauncherActivity;->skin:Lcom/sourceandroid/Skin;
     invoke-static {{p0, p1, v0}}, {UI}->add(Landroid/app/Activity;Landroid/widget/LinearLayout;Lcom/sourceandroid/Skin;)V""")])
@@ -29,12 +31,15 @@ def patch_game(text):
     directory = "    invoke-static {v11}, Lcom/sourceandroid/Storage;->recoverUser(Ljava/io/File;)V"
     text = edit(text, "onCreate", [(directory, directory + f"""
     invoke-static {{v11}}, {GAME}->userDirectory(Ljava/io/File;)V""")])
+    lifecycle = "Lcom/sourceandroid/GyroGame;->lifecycle(Landroid/app/Activity;Z)V"
     resume = "    invoke-direct {p0}, Lcom/sourceandroid/GameActivity;->checkNativeAddonsSafe()V"
     text = edit(text, "onResume", [(resume, resume + f"""
-    invoke-static {{p0}}, {GAME}->resume(Landroid/app/Activity;)V""")])
+    const/4 v0, 0x1
+    invoke-static {{p0, v0}}, {lifecycle}""")])
     for name in ("onPause", "onDestroy"):
         text = edit(text, name, [("    .locals 1", f"""    .locals 1
-    invoke-static {{p0}}, {GAME}->pause(Landroid/app/Activity;)V""")])
+    const/4 v0, 0x0
+    invoke-static {{p0, v0}}, {lifecycle}""")])
     if " dispatchTouchEvent(" in text:
         raise ValueError("GameActivity already handles touch dispatch")
     return text + f"""
@@ -61,12 +66,15 @@ def compile_gyro(tmp, build_tools):
     classes.mkdir()
     dex.mkdir()
     mods = ROOT.parent / "mods"
+    lan = ROOT.parent / "lan"
     # Only signatures, never ship substitutes for the app's classes.
     subprocess.run(["javac", "-encoding", "UTF-8", "--release", "8", "-Xlint:all,-options,-deprecation",
                     "-Werror", "-cp", jar, "-d", classes, *sorted((ROOT/"stubs").glob("*.java")),
                     *sources(), *sorted((mods / "stubs").glob("*.java")),
-                    *sorted(mods.glob("Mod*.java"))], check=True)
+                    *sorted(mods.glob("Mod*.java")), *sorted((lan / "stubs").glob("*.java")),
+                    *sorted(lan.glob("Lan*.java"))], check=True)
     compiled = sorted(classes.rglob("Gyro*.class")) + sorted(classes.rglob("Mod*.class"))
+    compiled.extend(sorted(classes.rglob("Lan*.class")))
     subprocess.run(["java", "-cp", build_tools / "lib/d8.jar", "com.android.tools.r8.D8",
                     "--min-api", "26", "--lib", jar, "--classpath", classes,
                     "--output", dex, *compiled], check=True)

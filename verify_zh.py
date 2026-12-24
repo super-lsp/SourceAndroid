@@ -48,6 +48,7 @@ def check_gyro_classes(classes):
 
 def check_feature_classes(classes):
     mods = {f"Lcom/sourceandroid/Mod{name};" for name in ("Tree", "Batch", "Folders", "Transfer", "Notes", "Conflicts", "Trash", "Recovery", "Times", "ConflictView")}
+    mods |= {f"Lcom/sourceandroid/{s};" for s in ("LanHub", "LanMapPicker", "LanMaps", "LanRoom", "LanNetwork")}
     if not mods.issubset(classes):
         raise ValueError("Missing mod manager class definitions")
     check_gyro_classes({cls for cls in classes if cls not in mods and cls.split("$", 1)[0] + ";" not in mods})
@@ -67,7 +68,7 @@ def verify(original, localized):
     pool = dex_strings(dex)
     helpers = dex_strings(route)
     gyro_pool = dex_strings(gyro)
-    for cls in ("GyroGame", "GyroSettings"):
+    for cls in ("GyroGame", "GyroSettings", "LanHub"):
         ref = f"Lcom/sourceandroid/{cls};".encode()
         if ref not in pool or ref not in gyro_pool:
             raise ValueError("Missing gyro entry point " + cls)
@@ -75,6 +76,10 @@ def verify(original, localized):
               "Lorg/libsdl/app/GyroMouse;", "Lcom/sourceandroid/GyroMotion;"):
         if s.encode() not in gyro_pool:
             raise ValueError("Missing gyro literal " + s)
+    if "联机合作".encode() not in pool or "联机合作".encode() not in gyro_pool:
+        raise ValueError("Missing unified co-op entry")
+    if "异地联机".encode() in gyro_pool or b"Lcom/sourceandroid/LanGame;" in gyro_pool:
+        raise ValueError("Retired co-op entry present")
     check_feature_classes(dex_classes(gyro))
     if b"Lcom/sourceandroid/ModFolders;" not in pool or "模组分类".encode() not in gyro_pool:
         raise ValueError("Missing mod manager entry point")

@@ -1,21 +1,31 @@
 # 求生之路 2 安卓社区增强版
 
-简体中文启动器 · Steam 下载自动选线 · 陀螺仪瞄准 · 多级分类与冲突检查
+**0.1.9-community.8-test** · 简体中文启动器 · Steam 下载自动选线 · 陀螺仪瞄准 · 模组管理 · 联机合作
 
-基于 [tinsarfal/SourceAndroid 0.1.9](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 的社区补丁。两个架构都包含以上四项功能，选一个 APK 安装即可。需自备游戏文件，或在启动器中通过 Steam 下载已拥有的游戏。
+基于 [tinsarfal/SourceAndroid 0.1.9](https://github.com/tinsarfal/SourceAndroid/releases/tag/0.1.9) 的社区测试版。两个架构功能相同，选一个安装即可。请自备游戏文件，或通过 Steam 下载已拥有的游戏。
 
-## 下载安装包
+## 下载当前版本
 
-| 设备 | 社区版 0.1.9 · 第 3 版 | 验证情况 |
+| 设备 | 安装包 | 验证情况 |
 | --- | --- | --- |
-| 多数安卓手机，含 OnePlus | **[下载 ARM64 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.3/Left4Dead2Android-0.1.9-community.3-arm64-v8a.apk)** | Android 16 真机验证模组管理 |
-| 需要 32 位应用的旧设备 | [下载 ARMv7 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.3/Left4Dead2Android-0.1.9-community.3-armeabi-v7a.apk) | 签名、对齐、包内容已核对，真机待测 |
+| 多数安卓手机 | **[下载 ARM64 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.8-test/Left4Dead2Android-0.1.9-community.8-test-arm64-v8a.apk)** | OnePlus Android 16 实测安装、选图和开房 |
+| 需要 32 位应用的旧设备 | [下载 ARMv7 APK](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.8-test/Left4Dead2Android-0.1.9-community.8-test-armeabi-v7a.apk) | 已核对签名、对齐和包内容，真机待测 |
 
-[本版说明和 SHA-256 校验值](https://github.com/super-lsp/SourceAndroid/releases/tag/v0.1.9-community.3) · [更新记录](docs/changes/修改记录.md)
+[发布页](https://github.com/super-lsp/SourceAndroid/releases/latest) · [SHA-256 校验值](https://github.com/super-lsp/SourceAndroid/releases/download/v0.1.9-community.8-test/SHA256SUMS.txt) · [本版补丁源码 ZIP](https://github.com/super-lsp/SourceAndroid/archive/refs/tags/v0.1.9-community.8-test.zip) · [验证记录](docs/changes/修改记录.md)
 
 **安装前先备份存档和设置，暂停下载并退出游戏。** 同签名、同架构的社区版可以覆盖安装。原作者版本的签名不同，直接覆盖会失败，遇到冲突请先保留原安装和数据。启动器内的更新检查仍指向上游，请从本仓库的 Releases 获取社区更新。
 
 桌面名称为「求生之路2」，陀螺仪仍在「设置与工具」。打开 **模组管理 → 模组分类** 即可确认已是增强版。GitHub 自动生成的 Source code 压缩包用于查看和构建补丁，手机安装请选上方 APK。
+
+## 联机合作
+
+启动器只保留「快速战役」旁的「联机合作」入口。
+
+- 同一 Wi-Fi 或热点下可直接使用本地地址。异地玩家先用组网软件加入同一个虚拟局域网。
+- 房主进入「联机合作 → 创建房间」，核对地址。多张网卡可点「切换」。选好地图，复制或分享邀请，再点「开始游戏」。
+- 等房主进图后，队友进入「联机合作 → 加入房间」，粘贴邀请或填写房主 IP、主机名和可选端口，核对后点「加入游戏」。再次加入可点最近房间。
+- 开房前可选择官方战役或已启用的附加地图。详见[联机说明](docs/modules/SA-005-异地联机.md)。
+- 按键使用原版编辑器。进图后点左上角齿轮，再点左下角「Icons / layout」，在「按键布局」里点「＋ 添加按键」。选中某个按键后向下滚动右侧面板可调不透明度、颜色与亮度。
 
 ## 功能入口
 
@@ -36,19 +46,9 @@
 
 已有分类可按[导入格式](docs/modules/SA-004-模组分类.md#导入已有分类)准备 `left4dead2/mod-folders.tsv`。社区包不附带个人分类表、第三方模组或完整游戏本体。
 
-## 界面预览
+## 补丁源码
 
-下图来自早期汉化版和选线版，供定位功能。增强版还提供陀螺仪设置和模组分类。
-
-| 启动器首页 | 显示与控制 | Steam 下载 |
-| :---: | :---: | :---: |
-| <img src="docs/home.png" width="236" alt="中文启动器首页"> | <img src="docs/controls.png" width="236" alt="触控设置"> | <img src="docs/steam.png" width="236" alt="Steam 下载界面"> |
-
-## 源码和历史版本
-
-`main` 是唯一维护分支，包含社区补丁源码、中文词表、构建脚本和测试。完整引擎源码未随上游发行包提供。上游项目见 [tinsarfal/SourceAndroid](https://github.com/tinsarfal/SourceAndroid)，原作者社区见 [Discord](https://discord.gg/MyEy5PefaN)。
-
-仅公开最新一版安装包。历史源码可在 [Tags](https://github.com/super-lsp/SourceAndroid/tags) 中查看。
+`main` 包含[中文词表](zh-CN.json)、[选线](route/)、[陀螺仪](gyro/)、[模组管理](mods/)、[联机合作](lan/)、构建脚本和测试。完整引擎源码未随上游发行包提供。社区安装包单独签名，与上游版本分开发行。
 
 ## 在 Windows 上打包
 
@@ -73,12 +73,12 @@ if (-not (Test-Path -LiteralPath $ks)) {
 python -B build_both.py --inputs $inputs --build-tools $tools --ks $ks --out "$inputs\mods-dist"
 ```
 
-本地构建的输出文件为 `Left4Dead2Android-0.1.9-community.3-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-community.3-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
+本地构建的输出文件为 `Left4Dead2Android-0.1.9-community.8-test-arm64-v8a.apk` 和 `Left4Dead2Android-0.1.9-community.8-test-armeabi-v7a.apk`。如只需一种架构，可用 `python -B build.py --help` 查看参数。单独运行时须通过本地环境变量 `SA_KS_PASS` 提供密钥库密码。不要将密钥、密码、原包或构建产物提交至仓库。
 
 ## 如何核验
 
-- `python -B -m unittest -v test_build test_route test_gyro test_mods` 检查替换范围、受保护的字面量、条件判断、格式占位符、资源表、归档完整性、分类及批量启停。
-- 双架构脚本核对输入哈希、APK 签名、16 KiB ZIP 对齐及文件内容。主 DEX 增加下载回调、陀螺仪和模组分类入口，`classes7.dex` 包含选线与统计逻辑，`classes8.dex` 包含陀螺仪设置、输入和模组分类逻辑。清单、游戏引擎、原有的第二至第六个 DEX、图标和其他运行资源沿用原包。
+- `python -B -m unittest -v test_build test_route test_gyro test_mods test_lan` 检查替换范围、受保护的字面量、条件判断、格式占位符、资源表、归档完整性、分类、批量启停、联机邀请、开房选图及启动器入口。
+- 双架构脚本核对输入哈希、APK 签名、16 KiB ZIP 对齐及文件内容。主 DEX 增加下载回调、陀螺仪、模组分类和联机合作入口，`classes7.dex` 包含选线与统计逻辑，`classes8.dex` 包含陀螺仪设置、输入、模组分类和联机合作逻辑。清单、游戏引擎、原有的第二至第六个 DEX、图标和其他运行资源沿用原包。
 - `python -B verify_zh.py 原版.apk 汉化版.apk` 可单独回读译文、架构和其余文件。静态校验不涵盖 Steam 登录、游戏运行或联机。
 
 在仓库根目录运行下列 PowerShell 命令测试选线。最后一项使用回环地址的 HTTP 服务，测试不使用 Steam 账户。
